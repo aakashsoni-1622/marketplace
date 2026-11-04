@@ -2,4 +2,10 @@ packages:
   - "apps/*"
   - "packages/*"
 allowBuilds:
+  '@prisma/engines': set this to true or false
   esbuild: true
+  prisma: set this to true or false
+  workerd: false
+permissions:
+  prisma:
+    skills: false

@@ -1,0 +1,1 @@
+export { createDatabaseClient } from './prismaClient.js';

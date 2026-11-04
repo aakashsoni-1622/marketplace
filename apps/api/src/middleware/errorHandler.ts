@@ -1,7 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
-import { AppError } from '../shared/errors';
-import { getLogger } from '../shared/requestContext';
+import { AppError } from '../shared/errors.js';
+import { getLogger } from '../shared/requestContext.js';
 
 function hasClientStatus(err: unknown): err is { status: number } {
   return (

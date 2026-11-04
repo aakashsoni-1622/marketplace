@@ -1,6 +1,6 @@
 import { pinoHttp } from 'pino-http';
 import type { Request } from 'express';
-import { logger } from '../shared/logger';
+import { logger } from '../shared/logger.js';
 
 export const httpLogger = pinoHttp({
   logger,

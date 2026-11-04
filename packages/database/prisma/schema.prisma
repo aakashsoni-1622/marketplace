@@ -1,0 +1,31 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  PENDING_EMAIL_VERIFICATION
+  ACTIVE
+  SUSPENDED
+}
+
+model User {
+  user_id               Int        @id @default(autoincrement())
+  fullName         String     @map("full_name") @db.VarChar(150)
+  email            String     @unique @db.VarChar(255)
+  mobile           String?    @unique @db.VarChar(20)
+  passwordHash     String     @map("password_hash") @db.VarChar(255)
+  status           UserStatus @default(PENDING_EMAIL_VERIFICATION)
+
+  emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  mobileVerifiedAt DateTime?  @map("mobile_verified_at") @db.Timestamptz(6)
+
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("users")
+}

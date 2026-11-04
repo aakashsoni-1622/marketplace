@@ -1,18 +1,19 @@
 import cors from 'cors';
 import express, { type Express, type RequestHandler } from 'express';
 import helmet from 'helmet';
-import { env } from './config/env';
-import { errorHandler, notFound } from './middleware/errorHandler';
-import { httpLogger } from './middleware/httpLogger';
-import { apiRateLimiter } from './middleware/rateLimit';
-import { requestId } from './middleware/requestId';
-import { healthRouter } from './routes/health';
-import { v1Router } from './routes/v1';
+import { env } from './config/env.js';
+import { errorHandler, notFound } from './middleware/errorHandler.js';
+import { httpLogger } from './middleware/httpLogger.js';
+import { requestId } from './middleware/requestId.js';
+import { healthRouter } from './routes/health.js';
+import { v1Router } from './routes/v1.js';
+import { loginRateLimiter } from './config/rateLimits.js';
 
 const noStore: RequestHandler = (_req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   next();
 };
+
 
 export function createApp(): Express {
   const app = express();
@@ -44,7 +45,7 @@ export function createApp(): Express {
   app.use(healthRouter);
 
   app.use(express.json({ limit: env.BODY_LIMIT }));
-  app.use('/v1', apiRateLimiter, noStore, v1Router);
+  app.use('/v1', loginRateLimiter, noStore, v1Router);
 
   app.use(notFound);
   app.use(errorHandler);

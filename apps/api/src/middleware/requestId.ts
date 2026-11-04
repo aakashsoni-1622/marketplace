@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
-import { requestContext } from '../shared/requestContext';
+import { requestContext } from '../shared/requestContext.js';
 
 // Accept a caller-supplied ID (useful for tracing from the app) only if it is a safe, bounded
 // token. This blocks log injection through the header.

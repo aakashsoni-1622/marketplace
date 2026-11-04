@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Logger } from 'pino';
-import { logger } from './logger';
+import { logger } from './logger.js';
 
 interface Store {
   requestId: string;

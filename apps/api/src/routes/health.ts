@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { lifecycle } from '../shared/lifecycle';
+import { lifecycle } from '../shared/lifecycle.js';
 
 export const healthRouter = Router();
 

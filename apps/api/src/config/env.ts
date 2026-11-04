@@ -33,6 +33,7 @@ const envSchema = z.object({
     .regex(/^\d+(b|kb|mb)$/i, 'must look like 100kb or 1mb')
     .default('100kb'),
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+  REDIS_URL: z.string().url().default('redis://localhost:6379'),
 });
 
 export type Env = z.infer<typeof envSchema>;

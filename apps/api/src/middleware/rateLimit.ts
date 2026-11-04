@@ -1,20 +1,42 @@
 import rateLimit from 'express-rate-limit';
-import { env } from '../config/env';
+import { RedisStore } from 'rate-limit-redis';
+import { redis } from '../config/redis.js';
+import type {Request, Response} from 'express';
 
-// In-memory counters: correct for one API instance. When running several instances,
-// switch to a shared store (Redis) so limits apply across all of them.
-export const apiRateLimiter = rateLimit({
-  windowMs: env.RATE_LIMIT_WINDOW_MS,
-  limit: env.RATE_LIMIT_MAX,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  handler: (req, res) => {
-    res.status(429).json({
-      error: {
-        code: 'RATE_LIMITED',
-        message: 'Too many requests. Please try again later.',
-        requestId: req.id,
-      },
-    });
-  },
-});
+interface RateLimitOptions {
+  prefix: string;
+  windowMs: number;
+  limit: number;
+  message?: string;
+}
+
+export function createRateLimiter({
+  prefix,
+  windowMs,
+  limit,
+  message = 'Too many requests. Please try again later.',
+}: RateLimitOptions) {
+  return rateLimit({
+    windowMs,
+    limit,
+
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+
+    store: new RedisStore({
+      prefix: `rate-limit:${prefix}:`,
+      sendCommand: (...args: string[]) =>
+        redis.call(...(args as [string, ...string[]])) as Promise<number>,
+    }),
+
+    handler: (req: Request, res: Response) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message,
+          requestId: req.id,
+        },
+      });
+    },
+  });
+}
