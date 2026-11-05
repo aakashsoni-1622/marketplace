@@ -3,10 +3,7 @@ import { env } from './config/env.js';
 import { redis } from './config/redis.js';
 import { lifecycle } from './shared/lifecycle.js';
 import { logger } from './shared/logger.js';
-import { createDatabaseClient } from '@marketplace/database';
-
-
-export const prisma = createDatabaseClient("postgresql://postgres:root@localhost:5432/marketplace?schema=public");
+import { prisma } from './config/database.js';
 
 async function connectToRedis() {
   // Connect Redis before accepting requests
@@ -61,6 +58,9 @@ function shutdown(signal: string, exitCode = 0): void {
         await redis.quit();
         logger.info('Redis connection closed');
       }
+
+      await prisma.$disconnect();
+      logger.info('Database connection closed');
 
       logger.info('Shutdown complete');
 
