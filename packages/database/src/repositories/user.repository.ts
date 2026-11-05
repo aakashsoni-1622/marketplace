@@ -16,6 +16,11 @@ export interface UserRecord {
   updatedAt: Date;
 }
 
+// Authentication-only projection. Do not return this from controllers.
+export interface UserCredentialsRecord extends UserRecord {
+  passwordHash: string;
+}
+
 export interface CreatePendingUserInput {
   fullName: string;
   email: string;
@@ -25,6 +30,7 @@ export interface CreatePendingUserInput {
 
 export interface UserRepository {
   findByEmail(email: string): Promise<UserRecord | null>;
+  findCredentialsByEmail(email: string): Promise<UserCredentialsRecord | null>;
   findByMobile(mobile: string): Promise<UserRecord | null>;
   createPendingUser(input: CreatePendingUserInput): Promise<UserRecord>;
 }
@@ -38,6 +44,11 @@ class PrismaUserRepository implements UserRepository {
     });
 
     return user ? toUserRecord(user) : null;
+  }
+
+  async findCredentialsByEmail(email: string): Promise<UserCredentialsRecord | null> {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    return user ? toUserCredentialsRecord(user) : null;
   }
 
   async findByMobile(mobile: string): Promise<UserRecord | null> {
@@ -85,4 +96,8 @@ function toUserRecord(user: PrismaUser): UserRecord {
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
+}
+
+function toUserCredentialsRecord(user: PrismaUser): UserCredentialsRecord {
+  return { ...toUserRecord(user), passwordHash: user.passwordHash };
 }

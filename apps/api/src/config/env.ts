@@ -35,6 +35,14 @@ const envSchema = z.object({
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
   REDIS_URL: z.string().url().default('redis://localhost:6379'),
   DATABASE_URL: z.string().url(),
+  AUTH_TOKEN_PEPPER: z.string().min(32),
+  SESSION_IDLE_TTL_MS: z.coerce.number().int().positive().default(24 * 60 * 60 * 1000),
+  SESSION_ABSOLUTE_TTL_MS: z.coerce.number().int().positive().default(30 * 24 * 60 * 60 * 1000),
+  REFRESH_TOKEN_TTL_MS: z.coerce.number().int().positive().default(30 * 24 * 60 * 60 * 1000),
+  SESSION_COOKIE_NAME: z.string().min(1).default('session'),
+  REFRESH_COOKIE_NAME: z.string().min(1).default('refresh'),
+  COOKIE_SECURE: z.coerce.boolean().default(false),
+  COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
 });
 
 export type Env = z.infer<typeof envSchema>;

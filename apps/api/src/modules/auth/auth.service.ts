@@ -1,7 +1,66 @@
 import argon2 from 'argon2';
-import { userRepository } from '../../config/database.js';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { authSessionRepository, userRepository } from '../../config/database.js';
+import { env } from '../../config/env.js';
 import { Errors } from '../../shared/errors.js';
-import type { RegisterRequest } from './auth.schemas.js';
+import type { LoginRequest, RegisterRequest } from './auth.schemas.js';
+
+export interface LoginContext {
+  ipHash?: string;
+  userAgent?: string;
+}
+
+export interface LoginResult {
+  user: {
+    id: number;
+    fullName: string;
+    email: string;
+  };
+  sessionToken: string;
+  refreshToken: string;
+  sessionExpiresAt: Date;
+  refreshTokenExpiresAt: Date;
+}
+
+export async function loginUser(input: LoginRequest, context: LoginContext = {}): Promise<LoginResult> {
+  const user = await userRepository.findCredentialsByEmail(input.email);
+
+  // Keep the public error identical for an absent email, bad password, and inactive account.
+  if (!user || user.status !== 'ACTIVE' || !(await argon2.verify(user.passwordHash, input.password))) {
+    throw Errors.unauthorized('Invalid email or password');
+  }
+
+  const now = new Date();
+  const sessionExpiresAt = new Date(now.getTime() + env.SESSION_ABSOLUTE_TTL_MS);
+  const refreshTokenExpiresAt = new Date(now.getTime() + env.REFRESH_TOKEN_TTL_MS);
+  const idleExpiresAt = new Date(
+    Math.min(now.getTime() + env.SESSION_IDLE_TTL_MS, sessionExpiresAt.getTime()),
+  );
+  const tokenFamilyId = randomUUID();
+  const sessionToken = generateOpaqueToken();
+  const refreshToken = generateOpaqueToken();
+
+  // Nested creation makes the session and initial refresh token one database transaction.
+  await authSessionRepository.createLoginSession({
+    userId: user.id,
+    sessionTokenHash: hashToken('session', sessionToken),
+    tokenFamilyId,
+    idleExpiresAt,
+    absoluteExpiresAt: sessionExpiresAt,
+    refreshTokenHash: hashToken('refresh', refreshToken),
+    refreshTokenExpiresAt,
+    ipHash: context.ipHash,
+    userAgent: context.userAgent,
+  });
+
+  return {
+    user: { id: user.id, fullName: user.fullName, email: user.email },
+    sessionToken,
+    refreshToken,
+    sessionExpiresAt,
+    refreshTokenExpiresAt,
+  };
+}
 
 export async function registerUser(input: RegisterRequest) {
   const existingEmail = await userRepository.findByEmail(input.email);
@@ -46,4 +105,14 @@ function isUniqueConstraintError(error: unknown): error is { code: 'P2002' } {
     'code' in error &&
     (error as { code?: unknown }).code === 'P2002'
   );
+}
+
+function generateOpaqueToken(): string {
+  return randomBytes(48).toString('base64url');
+}
+
+function hashToken(type: 'session' | 'refresh', token: string): string {
+  return createHmac('sha256', env.AUTH_TOKEN_PEPPER)
+    .update(`${type}:${token}`)
+    .digest('hex');
 }

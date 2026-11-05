@@ -2,6 +2,15 @@ import { z } from 'zod';
 
 const e164PhoneNumber = /^\+[1-9]\d{7,14}$/;
 
+export const loginRequestSchema = z
+  .object({
+    email: z.string().trim().email().max(255).transform((value) => value.toLowerCase()),
+    password: z.string().min(1).max(128),
+  })
+  .strict();
+
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
 export const registerRequestSchema = z
   .object({
     fullName: z.string().trim().min(2).max(150),
