@@ -1,9 +1,10 @@
 import argon2 from 'argon2';
-import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { authSessionRepository, userRepository } from '../../config/database.js';
+import { randomUUID } from 'node:crypto';
+import { authSessionRepository, refreshTokenRepository, userRepository } from '../../config/database.js';
 import { env } from '../../config/env.js';
 import { Errors } from '../../shared/errors.js';
 import type { LoginRequest, RegisterRequest } from './auth.schemas.js';
+import { generateOpaqueToken, hashAuthToken } from './auth.tokens.js';
 
 export interface LoginContext {
   ipHash?: string;
@@ -16,6 +17,13 @@ export interface LoginResult {
     fullName: string;
     email: string;
   };
+  sessionToken: string;
+  refreshToken: string;
+  sessionExpiresAt: Date;
+  refreshTokenExpiresAt: Date;
+}
+
+export interface RefreshResult {
   sessionToken: string;
   refreshToken: string;
   sessionExpiresAt: Date;
@@ -43,11 +51,11 @@ export async function loginUser(input: LoginRequest, context: LoginContext = {})
   // Nested creation makes the session and initial refresh token one database transaction.
   await authSessionRepository.createLoginSession({
     userId: user.id,
-    sessionTokenHash: hashToken('session', sessionToken),
+    sessionTokenHash: hashAuthToken('session', sessionToken),
     tokenFamilyId,
     idleExpiresAt,
     absoluteExpiresAt: sessionExpiresAt,
-    refreshTokenHash: hashToken('refresh', refreshToken),
+    refreshTokenHash: hashAuthToken('refresh', refreshToken),
     refreshTokenExpiresAt,
     ipHash: context.ipHash,
     userAgent: context.userAgent,
@@ -60,6 +68,31 @@ export async function loginUser(input: LoginRequest, context: LoginContext = {})
     sessionExpiresAt,
     refreshTokenExpiresAt,
   };
+}
+
+export async function refreshSession(rawRefreshToken: string): Promise<RefreshResult> {
+  const now = new Date();
+  const sessionToken = generateOpaqueToken();
+  const refreshToken = generateOpaqueToken();
+  const sessionExpiresAt = new Date(now.getTime() + env.SESSION_ABSOLUTE_TTL_MS);
+  const refreshTokenExpiresAt = new Date(now.getTime() + env.REFRESH_TOKEN_TTL_MS);
+  const idleExpiresAt = new Date(
+    Math.min(now.getTime() + env.SESSION_IDLE_TTL_MS, sessionExpiresAt.getTime()),
+  );
+
+  const result = await refreshTokenRepository.rotate({
+    presentedTokenHash: hashAuthToken('refresh', rawRefreshToken),
+    replacementTokenHash: hashAuthToken('refresh', refreshToken),
+    replacementExpiresAt: refreshTokenExpiresAt,
+    newSessionTokenHash: hashAuthToken('session', sessionToken),
+    newSessionIdleExpiresAt: idleExpiresAt,
+    newSessionAbsoluteExpiresAt: sessionExpiresAt,
+    now,
+  });
+
+  if (result.status !== 'ROTATED') throw Errors.unauthorized();
+
+  return { sessionToken, refreshToken, sessionExpiresAt, refreshTokenExpiresAt };
 }
 
 export async function registerUser(input: RegisterRequest) {
@@ -107,12 +140,3 @@ function isUniqueConstraintError(error: unknown): error is { code: 'P2002' } {
   );
 }
 
-function generateOpaqueToken(): string {
-  return randomBytes(48).toString('base64url');
-}
-
-function hashToken(type: 'session' | 'refresh', token: string): string {
-  return createHmac('sha256', env.AUTH_TOKEN_PEPPER)
-    .update(`${type}:${token}`)
-    .digest('hex');
-}

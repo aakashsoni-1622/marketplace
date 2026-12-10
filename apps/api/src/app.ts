@@ -2,11 +2,14 @@ import cors from 'cors';
 import express, { type Express, type RequestHandler } from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.js';
+import { parseCookies } from './middleware/cookies.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { httpLogger } from './middleware/httpLogger.js';
 import { requestId } from './middleware/requestId.js';
 import { healthRouter } from './routes/health.js';
 import { v1Router } from './routes/v1.js';
+import { metricsMiddleware } from './infrastructure/monitoring/metrics.middleware.js';
+import { register } from './infrastructure/monitoring/metrics.js';
 
 const noStore: RequestHandler = (_req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -45,6 +48,22 @@ export function createApp(): Express {
   app.use(healthRouter);
 
   app.use(express.json({ limit: env.BODY_LIMIT }));
+  app.use(parseCookies);
+
+  app.get('/metrics', async (_req, res, next) => {
+  try {
+    res.setHeader(
+      'Content-Type',
+      register.contentType,
+    );
+
+    res.end(await register.metrics());
+  } catch (error) {
+    next(error);
+  }
+  });
+  // Monitor application requests.
+  app.use(metricsMiddleware);
   app.use('/v1', noStore, v1Router);
 
   app.use(notFound);

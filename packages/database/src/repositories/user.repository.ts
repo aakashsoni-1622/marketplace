@@ -29,6 +29,7 @@ export interface CreatePendingUserInput {
 }
 
 export interface UserRepository {
+  findById(id: number): Promise<UserRecord | null>;
   findByEmail(email: string): Promise<UserRecord | null>;
   findCredentialsByEmail(email: string): Promise<UserCredentialsRecord | null>;
   findByMobile(mobile: string): Promise<UserRecord | null>;
@@ -37,6 +38,11 @@ export interface UserRepository {
 
 class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async findById(id: number): Promise<UserRecord | null> {
+    const user = await this.prisma.user.findUnique({ where: { user_id: id } });
+    return user ? toUserRecord(user) : null;
+  }
 
   async findByEmail(email: string): Promise<UserRecord | null> {
     const user = await this.prisma.user.findUnique({
@@ -101,3 +107,4 @@ function toUserRecord(user: PrismaUser): UserRecord {
 function toUserCredentialsRecord(user: PrismaUser): UserCredentialsRecord {
   return { ...toUserRecord(user), passwordHash: user.passwordHash };
 }
+

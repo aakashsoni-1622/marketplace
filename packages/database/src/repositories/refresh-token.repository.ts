@@ -23,6 +23,16 @@ export interface CreateRefreshTokenInput {
   expiresAt: Date;
 }
 
+export interface RotateRefreshTokenInput {
+  presentedTokenHash: string;
+  replacementTokenHash: string;
+  replacementExpiresAt: Date;
+  newSessionTokenHash: string;
+  newSessionIdleExpiresAt: Date;
+  newSessionAbsoluteExpiresAt: Date;
+  now: Date;
+}
+
 export type RotateRefreshTokenResult =
   | { status: 'ROTATED'; previous: RefreshTokenRecord; replacement: RefreshTokenRecord }
   | { status: 'REUSE_DETECTED'; token: RefreshTokenRecord }
@@ -31,12 +41,7 @@ export type RotateRefreshTokenResult =
 export interface RefreshTokenRepository {
   create(input: CreateRefreshTokenInput): Promise<RefreshTokenRecord>;
   findByTokenHash(tokenHash: string): Promise<RefreshTokenRecord | null>;
-  rotate(
-    presentedTokenHash: string,
-    replacementTokenHash: string,
-    replacementExpiresAt: Date,
-    now: Date,
-  ): Promise<RotateRefreshTokenResult>;
+  rotate(input: RotateRefreshTokenInput): Promise<RotateRefreshTokenResult>;
   revokeFamily(familyId: string, now: Date): Promise<number>;
 }
 
@@ -53,23 +58,28 @@ class PrismaRefreshTokenRepository implements RefreshTokenRepository {
     return token ? toRefreshTokenRecord(token) : null;
   }
 
-  async rotate(
-    presentedTokenHash: string,
-    replacementTokenHash: string,
-    replacementExpiresAt: Date,
-    now: Date,
-  ): Promise<RotateRefreshTokenResult> {
+  async rotate(input: RotateRefreshTokenInput): Promise<RotateRefreshTokenResult> {
     return this.prisma.$transaction(async (tx) => {
-      const current = await tx.refreshToken.findUnique({ where: { tokenHash: presentedTokenHash } });
+      const current = await tx.refreshToken.findUnique({
+        where: { tokenHash: input.presentedTokenHash },
+        include: { session: { include: { user: true } } },
+      });
       if (!current) return { status: 'INVALID' };
 
       // A second use of an already consumed token indicates credential theft.
       if (current.usedAt) {
-        await this.revokeFamilyInTransaction(tx, current.familyId, now, true);
+        await this.revokeFamilyInTransaction(tx, current.familyId, input.now, true);
         return { status: 'REUSE_DETECTED', token: toRefreshTokenRecord(current) };
       }
 
-      if (current.revokedAt || current.expiresAt <= now) return { status: 'INVALID' };
+      if (
+        current.revokedAt ||
+        current.expiresAt <= input.now ||
+        current.session.revokedAt ||
+        current.session.user.status !== 'ACTIVE'
+      ) {
+        return { status: 'INVALID' };
+      }
 
       // The conditional update makes only one concurrent request eligible to rotate.
       const consumed = await tx.refreshToken.updateMany({
@@ -77,13 +87,13 @@ class PrismaRefreshTokenRepository implements RefreshTokenRepository {
           refresh_token_id: current.refresh_token_id,
           usedAt: null,
           revokedAt: null,
-          expiresAt: { gt: now },
+          expiresAt: { gt: input.now },
         },
-        data: { usedAt: now },
+        data: { usedAt: input.now },
       });
 
       if (consumed.count !== 1) {
-        await this.revokeFamilyInTransaction(tx, current.familyId, now, true);
+        await this.revokeFamilyInTransaction(tx, current.familyId, input.now, true);
         return { status: 'REUSE_DETECTED', token: toRefreshTokenRecord(current) };
       }
 
@@ -91,14 +101,24 @@ class PrismaRefreshTokenRepository implements RefreshTokenRepository {
         data: {
           sessionId: current.sessionId,
           familyId: current.familyId,
-          tokenHash: replacementTokenHash,
-          expiresAt: replacementExpiresAt,
+          tokenHash: input.replacementTokenHash,
+          expiresAt: input.replacementExpiresAt,
         },
       });
 
       const previous = await tx.refreshToken.update({
         where: { refresh_token_id: current.refresh_token_id },
         data: { replacedById: replacement.refresh_token_id },
+      });
+
+      await tx.authSession.update({
+        where: { auth_session_id: current.sessionId },
+        data: {
+          sessionTokenHash: input.newSessionTokenHash,
+          lastSeenAt: input.now,
+          idleExpiresAt: input.newSessionIdleExpiresAt,
+          absoluteExpiresAt: input.newSessionAbsoluteExpiresAt,
+        },
       });
 
       return {

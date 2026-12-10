@@ -38,11 +38,13 @@ const envSchema = z.object({
   AUTH_TOKEN_PEPPER: z.string().min(32),
   SESSION_IDLE_TTL_MS: z.coerce.number().int().positive().default(24 * 60 * 60 * 1000),
   SESSION_ABSOLUTE_TTL_MS: z.coerce.number().int().positive().default(30 * 24 * 60 * 60 * 1000),
+  SESSION_TOUCH_INTERVAL_MS: z.coerce.number().int().positive().default(5 * 60 * 1000),
   REFRESH_TOKEN_TTL_MS: z.coerce.number().int().positive().default(30 * 24 * 60 * 60 * 1000),
   SESSION_COOKIE_NAME: z.string().min(1).default('session'),
   REFRESH_COOKIE_NAME: z.string().min(1).default('refresh'),
   COOKIE_SECURE: z.coerce.boolean().default(false),
   COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  CSRF_COOKIE_NAME: z.string().min(1).default('csrf'),
 });
 
 export type Env = z.infer<typeof envSchema>;

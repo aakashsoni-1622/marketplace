@@ -21,5 +21,6 @@ export type {
   CreateRefreshTokenInput,
   RefreshTokenRecord,
   RefreshTokenRepository,
+  RotateRefreshTokenInput,
   RotateRefreshTokenResult,
 } from './repositories/refresh-token.repository.js';

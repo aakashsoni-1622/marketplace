@@ -6,5 +6,5 @@ export function createDatabaseClient(connectionString: string) {
     connectionString,
   });
 
-  return new PrismaClient({ adapter });
+  return new PrismaClient({ adapter, log: ["query", "info", "warn", "error"], });
 }
