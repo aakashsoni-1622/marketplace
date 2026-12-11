@@ -3,6 +3,7 @@ export { createDatabaseClient } from './prismaClient.js';
 export { createUserRepository } from './repositories/user.repository.js';
 export { createAuthSessionRepository } from './repositories/auth-session.repository.js';
 export { createRefreshTokenRepository } from './repositories/refresh-token.repository.js';
+export { createNoteRepository } from './repositories/note.repository.js';
 
 export type {
   CreatePendingUserInput,
@@ -24,3 +25,12 @@ export type {
   RotateRefreshTokenInput,
   RotateRefreshTokenResult,
 } from './repositories/refresh-token.repository.js';
+
+export type {
+  NoteRecord,
+  CreateNoteInput,
+  UpdateNoteInput,
+  ListNotesInput,
+  NoteListResult,
+  NoteRepository,
+} from './repositories/note.repository.js';

@@ -38,6 +38,7 @@ model User {
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   authSessions     AuthSession[]
+  notes            Note[]
 
   @@map("users")
 }
@@ -94,4 +95,57 @@ model RefreshToken {
   @@index([familyId])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+model Note {
+  noteId          Int               @id @default(autoincrement()) @map("note_id")
+
+  userId          Int               @map("user_id")
+
+  title           String            @db.VarChar(255)
+  content         String            @db.Text
+
+  contentFormat   NoteContentFormat @default(PLAIN_TEXT) @map("content_format")
+
+  category        String?           @db.VarChar(100)
+  summary         String?           @db.Text
+
+  status          NoteStatus        @default(ACTIVE)
+
+  // Used for optimistic concurrency
+  version         Int               @default(1)
+
+  // RAG indexing lifecycle
+  indexingStatus  NoteIndexingStatus @default(PENDING) @map("indexing_status")
+  indexingError   String?            @map("indexing_error") @db.Text
+  indexedVersion  Int?               @map("indexed_version")
+
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?         @map("deleted_at") @db.Timestamptz(6)
+
+  user            User              @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, status, updatedAt(sort: Desc)])
+  @@index([userId, category])
+  @@map("notes")
+}
+
+enum NoteStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum NoteContentFormat {
+  PLAIN_TEXT
+  MARKDOWN
+}
+
+enum NoteIndexingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
 }
