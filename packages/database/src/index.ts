@@ -4,6 +4,7 @@ export { createUserRepository } from './repositories/user.repository.js';
 export { createAuthSessionRepository } from './repositories/auth-session.repository.js';
 export { createRefreshTokenRepository } from './repositories/refresh-token.repository.js';
 export { createNoteRepository } from './repositories/note.repository.js';
+export { createTaskRepository } from './repositories/task.repository.js';
 
 export type {
   CreatePendingUserInput,
@@ -34,3 +35,12 @@ export type {
   NoteListResult,
   NoteRepository,
 } from './repositories/note.repository.js';
+
+export type {
+  TaskRecord,
+  CreateTaskInput,
+  UpdateTaskInput,
+  ListTasksInput,
+  TaskListResult,
+  TaskRepository,
+} from './repositories/task.repository.js';

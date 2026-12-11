@@ -3,6 +3,7 @@ import {
   createDatabaseClient,
   createNoteRepository,
   createRefreshTokenRepository,
+  createTaskRepository,
   createUserRepository,
 } from '@marketplace/database';
 import { env } from './env.js';
@@ -13,3 +14,4 @@ export const userRepository = createUserRepository(prisma);
 export const authSessionRepository = createAuthSessionRepository(prisma);
 export const refreshTokenRepository = createRefreshTokenRepository(prisma);
 export const noteRepository = createNoteRepository(prisma);
+export const taskRepository = createTaskRepository(prisma);
