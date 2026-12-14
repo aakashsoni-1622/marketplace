@@ -3,11 +3,24 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "scripts": {
-    "test:azure": "tsx src/test-azure.ts"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test:azure": "tsx src/test-azure.ts",
+    "test:structured": "tsx src/test-structured.ts",
+    "test:extraction": "tsx src/test-extraction.ts"
   },
   "dependencies": {
-    "openai": "^7.74.0"
+    "openai": "^7.74.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "dotenv": "^18.0.10",

@@ -11,9 +11,11 @@ import type {
   ListRemindersQuery,
   UpdateReminderRequest,
 } from './reminder.schemas.js';
-import { ReminderRecord } from '../../../../../packages/database/src/repositories/reminder.repository.js';
-import { ReminderMode, ReminderStatus } from '../../../../../packages/database/src/generated/prisma/client.js';
-
+import {
+  ReminderMode,
+  ReminderStatus,
+  type ReminderRecord,
+} from '@marketplace/database';
 
 
 // --------------------------------------------------

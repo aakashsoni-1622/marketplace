@@ -8,6 +8,13 @@ import type {
   EmbeddingResult,
 } from '../ai-provider.interface.js';
 
+import { zodResponseFormat } from 'openai/helpers/zod';
+
+import type {
+  StructuredGenerationOptions,
+  StructuredGenerationResult,
+} from '../ai-provider.interface.js';
+
 import type { AzureOpenAIConfig } from './azure-openai.config.js';
 
 export class AzureOpenAIProvider implements AIProvider {
@@ -103,4 +110,68 @@ export class AzureOpenAIProvider implements AIProvider {
         tokenCount: response.usage.prompt_tokens,
       }));
   }
+
+
+  async generateStructured<T>(
+    options: StructuredGenerationOptions<T>,
+  ): Promise<StructuredGenerationResult<T>> {
+    const response = await this.client.chat.completions.parse({
+      model: this.config.chatDeployment,
+
+      messages: options.messages,
+
+      response_format: zodResponseFormat(
+        options.schema,
+        options.schemaName,
+      ),
+
+      ...(options.temperature !== undefined && {
+        temperature: options.temperature,
+      }),
+
+      ...(options.maxCompletionTokens !== undefined && {
+        max_completion_tokens: options.maxCompletionTokens,
+      }),
+    });
+
+    const choice = response.choices[0];
+
+    if (!choice) {
+      throw new Error(
+        'Azure OpenAI returned no structured completion choices',
+      );
+    }
+
+    if (choice.message.refusal) {
+      throw new Error(
+        `Azure OpenAI refused structured generation: ${choice.message.refusal}`,
+      );
+    }
+
+    const parsed = choice.message.parsed;
+
+    if (parsed === null || parsed === undefined) {
+      throw new Error(
+        `Azure OpenAI returned no parsed structured output. Finish reason: ${choice.finish_reason}`,
+      );
+    }
+
+    // Validate again at our application boundary.
+    // This protects downstream services from unexpected data.
+    const validatedData = options.schema.parse(parsed);
+
+    return {
+      data: validatedData,
+      model: response.model,
+      finishReason: choice.finish_reason,
+      usage: response.usage
+        ? {
+            promptTokens: response.usage.prompt_tokens,
+            completionTokens: response.usage.completion_tokens,
+            totalTokens: response.usage.total_tokens,
+          }
+        : null,
+    };
+  }
+
 }

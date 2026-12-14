@@ -13,3 +13,21 @@ export type {
   ChatCompletionResult,
   EmbeddingResult,
 } from './providers/ai-provider.interface.js';
+
+export { CaptureExtractionService } from './extraction/extraction.service.js';
+
+export {
+  captureExtractionSchema,
+} from './extraction/extraction.schemas.js';
+
+export type {
+  CaptureExtraction,
+  ExtractedNote,
+  ExtractedTask,
+  ExtractedReminder,
+} from './extraction/extraction.schemas.js';
+
+export type {
+  ExtractCaptureInput,
+  ExtractCaptureResult,
+} from './extraction/extraction.service.js';

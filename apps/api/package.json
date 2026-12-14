@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@marketplace/database": "workspace:*",
+    "@marketplace/ai": "workspace:*",
     "@prometheus-io/client": "^0.16.1",
     "argon2": "^0.45.2",
     "cors": "^2.8.5",
@@ -23,7 +24,7 @@
     "pino": "^9.5.0",
     "pino-http": "^10.3.0",
     "rate-limit-redis": "^6.0.2",
-    "zod": "^3.25.0"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",

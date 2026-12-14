@@ -54,3 +54,5 @@ export type {
   ReminderListResult,
   ReminderRepository,
 } from './repositories/reminder.repository.js';
+
+export { ReminderMode, ReminderStatus } from './generated/prisma/client.js';
