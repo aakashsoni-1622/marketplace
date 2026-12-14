@@ -1,0 +1,17 @@
+{
+  "name": "@marketplace/ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:azure": "tsx src/test-azure.ts"
+  },
+  "dependencies": {
+    "openai": "^7.74.0"
+  },
+  "devDependencies": {
+    "dotenv": "^18.0.10",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}

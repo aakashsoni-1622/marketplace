@@ -40,6 +40,7 @@ model User {
   authSessions AuthSession[]
   notes        Note[]
   tasks        Task[]
+  reminders    Reminder[]
 
   @@map("users")
 }
@@ -125,8 +126,9 @@ model Note {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  user  User   @relation(fields: [userId], references: [user_id], onDelete: Cascade)
-  tasks Task[]
+  user      User       @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+  tasks     Task[]
+  reminders Reminder[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId, status, updatedAt(sort: Desc)])
@@ -171,8 +173,9 @@ model Task {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  user User  @relation(fields: [userId], references: [user_id], onDelete: Cascade)
-  note Note? @relation(fields: [noteId], references: [noteId], onDelete: SetNull)
+  user      User       @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+  note      Note?      @relation(fields: [noteId], references: [noteId], onDelete: SetNull)
+  reminders Reminder[]
 
   @@index([userId, status, dueAt])
   @@index([userId, createdAt])
@@ -193,4 +196,80 @@ enum TaskPriority {
   MEDIUM
   HIGH
   URGENT
+}
+
+model Reminder {
+  reminderId Int  @id @default(autoincrement()) @map("reminder_id")
+  userId     Int  @map("user_id")
+  noteId     Int? @map("note_id")
+  taskId     Int? @map("task_id")
+
+  title       String  @db.VarChar(255)
+  description String? @db.Text
+
+  mode   ReminderMode   @default(ONCE)
+  status ReminderStatus @default(ACTIVE)
+
+  scheduledAt      DateTime? @map("scheduled_at") @db.Timestamptz(6)
+  recurrenceRule   String?   @map("recurrence_rule") @db.VarChar(255)
+  timezone         String    @default("UTC") @db.VarChar(100)
+  nextOccurrenceAt DateTime? @map("next_occurrence_at") @db.Timestamptz(6)
+
+  version Int @default(1)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  user User  @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+  note Note? @relation(fields: [noteId], references: [noteId], onDelete: SetNull)
+  task Task? @relation(fields: [taskId], references: [taskId], onDelete: SetNull)
+
+  occurrences ReminderOccurrence[]
+
+  @@index([userId, status, nextOccurrenceAt])
+  @@index([userId, createdAt])
+  @@index([noteId])
+  @@index([taskId])
+  @@map("reminders")
+}
+
+model ReminderOccurrence {
+  occurrenceId Int @id @default(autoincrement()) @map("occurrence_id")
+  reminderId   Int @map("reminder_id")
+
+  scheduledAt DateTime                 @map("scheduled_at") @db.Timestamptz(6)
+  status      ReminderOccurrenceStatus @default(PENDING)
+
+  sentAt       DateTime? @map("sent_at") @db.Timestamptz(6)
+  errorMessage String?   @map("error_message") @db.Text
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  reminder Reminder @relation(fields: [reminderId], references: [reminderId], onDelete: Cascade)
+
+  @@unique([reminderId, scheduledAt])
+  @@index([status, scheduledAt])
+  @@map("reminder_occurrences")
+}
+
+enum ReminderMode {
+  ONCE
+  RECURRING
+}
+
+enum ReminderStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum ReminderOccurrenceStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  SKIPPED
 }
