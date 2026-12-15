@@ -4,11 +4,12 @@ packages:
 catalog:
   zod: ^3.25.0
 allowBuilds:
-  '@prisma/engines': set this to true or false
   argon2: true
   esbuild: true
-  prisma: set this to true or false
   workerd: false
 permissions:
+  '@prisma/engines':
+    build: false
   prisma:
+    build: false
     skills: false

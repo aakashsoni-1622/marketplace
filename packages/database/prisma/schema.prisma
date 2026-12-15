@@ -129,10 +129,12 @@ model Note {
   user      User       @relation(fields: [userId], references: [user_id], onDelete: Cascade)
   tasks     Task[]
   reminders Reminder[]
+  chunks NoteChunk[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId, status, updatedAt(sort: Desc)])
   @@index([userId, category])
+  @@unique([noteId, userId])
   @@map("notes")
 }
 
@@ -151,6 +153,29 @@ enum NoteIndexingStatus {
   PROCESSING
   COMPLETED
   FAILED
+}
+
+model NoteChunk {
+  chunkId Int @id @default(autoincrement()) @map("chunk_id")
+
+  noteId Int @map("note_id")
+  userId Int @map("user_id")
+
+  chunkIndex Int    @map("chunk_index")
+  content    String @db.Text
+
+  // pgvector embedding: 1536 dimensions
+  embedding Unsupported("vector(1536)")
+
+  tokenCount Int? @map("token_count")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  note Note @relation(fields: [noteId, userId], references: [noteId, userId], onDelete: Cascade)
+
+  @@unique([noteId, chunkIndex])
+  @@index([userId, noteId])
+  @@map("note_chunks")
 }
 
 model Task {

@@ -16,9 +16,12 @@
     "typecheck": "tsc --noEmit",
     "test:azure": "tsx src/test-azure.ts",
     "test:structured": "tsx src/test-structured.ts",
-    "test:extraction": "tsx src/test-extraction.ts"
+    "test:extraction": "tsx src/test-extraction.ts",
+    "test:chunking": "tsx src/rag/chunking/test-chunking.ts",
+    "test:embedding": "tsx src/rag/embeddings/test-embedding.ts"
   },
   "dependencies": {
+    "@marketplace/database": "workspace:*",
     "openai": "^7.74.0",
     "zod": "catalog:"
   },

@@ -31,3 +31,23 @@ export type {
   ExtractCaptureInput,
   ExtractCaptureResult,
 } from './extraction/extraction.service.js';
+
+export { TextChunkingService } from './rag/chunking/chunking.service.js';
+
+export type {
+  TextChunk,
+  ChunkingOptions,
+  ChunkingResult,
+} from './rag/chunking/chunking.types.js';
+
+export { EmbeddingService } from './rag/embeddings/embedding.service.js';
+
+export { RagIngestionService } from './rag/ingestion/ingestion.service.js';
+
+export type {
+  IndexableNote,
+  PersistableChunk,
+  CommitIndexingInput,
+  RagIngestionPersistence,
+  RagIngestionResult,
+} from './rag/ingestion/ingestion.types.js';

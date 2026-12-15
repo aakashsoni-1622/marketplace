@@ -19,3 +19,7 @@ graceful shutdown. No database, auth or business modules yet.
 - `pnpm typecheck` TypeScript check, no output
 - `pnpm build` compile to apps/api/dist
 - `pnpm start` run the compiled build
+
+## Docker Commands
+check images : docker ps
+connect to db : docker exec -it marketplace-postgres psql -U postgres -d marketplace

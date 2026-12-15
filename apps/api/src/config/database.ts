@@ -1,6 +1,7 @@
 import {
   createAuthSessionRepository,
   createDatabaseClient,
+  createNoteChunkRepository,
   createNoteRepository,
   createRefreshTokenRepository,
   createReminderRepository,
@@ -17,3 +18,4 @@ export const refreshTokenRepository = createRefreshTokenRepository(prisma);
 export const noteRepository = createNoteRepository(prisma);
 export const taskRepository = createTaskRepository(prisma);
 export const reminderRepository = createReminderRepository(prisma);
+export const noteChunkRepository = createNoteChunkRepository(prisma);

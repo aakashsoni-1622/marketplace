@@ -6,6 +6,8 @@ export { createRefreshTokenRepository } from './repositories/refresh-token.repos
 export { createNoteRepository } from './repositories/note.repository.js';
 export { createTaskRepository } from './repositories/task.repository.js';
 export { createReminderRepository } from './repositories/reminder.repository.js';
+export { createNoteChunkRepository } from './repositories/note-chunk.repository.js';
+export { createNoteRagIndexRepository } from './repositories/note-rag-index.repository.js';
 
 export type {
   CreatePendingUserInput,
@@ -56,3 +58,16 @@ export type {
 } from './repositories/reminder.repository.js';
 
 export { ReminderMode, ReminderStatus } from './generated/prisma/client.js';
+
+export type {
+  NoteChunkRecord,
+  NoteChunkInput,
+  ReplaceNoteChunksInput,
+  NoteChunkRepository,
+} from './repositories/note-chunk.repository.js';
+
+export type {
+  IndexableNote,
+  CommitIndexingInput,
+} from '@marketplace/ai';
+
