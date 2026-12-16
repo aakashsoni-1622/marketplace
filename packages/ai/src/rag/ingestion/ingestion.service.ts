@@ -1,12 +1,17 @@
 
+import { randomUUID } from 'node:crypto';
+
 import { TextChunkingService } from '../chunking/chunking.service.js';
 import { EmbeddingService } from '../embeddings/embedding.service.js';
 
 import type {
   RagIngestionPersistence,
+  RagIngestionOutcome,
   RagIngestionResult,
   PersistableChunk,
 } from './ingestion.types.js';
+
+const LEASE_RENEWAL_INTERVAL_MS = 60_000;
 
 export class RagIngestionService {
   constructor(
@@ -18,7 +23,8 @@ export class RagIngestionService {
   async ingestNote(
     userId: number,
     noteId: number,
-  ): Promise<RagIngestionResult> {
+    expectedVersion: number,
+  ): Promise<RagIngestionOutcome> {
     if (!Number.isInteger(userId) || userId <= 0) {
       throw new Error('Invalid userId.');
     }
@@ -27,41 +33,121 @@ export class RagIngestionService {
       throw new Error('Invalid noteId.');
     }
 
+    if (!Number.isInteger(expectedVersion) || expectedVersion <= 0) {
+      throw new Error('Invalid expectedVersion.');
+    }
+
+    // 1. Fetch the note belonging to this user.
     const note = await this.persistence.findOwnedNote(
       userId,
       noteId,
     );
 
-    if (!note || note.status !== 'ACTIVE') {
-      throw new Error('Note not found.');
+    if (!note) {
+      return {
+        status: 'SKIPPED',
+        noteId,
+        reason: 'NOTE_NOT_FOUND',
+      };
     }
 
-    const expectedVersion = note.version;
-
-    const processingStarted =
-      await this.persistence.markProcessing(
-        userId,
+    // 2. Reject outdated jobs.
+    if (note.version !== expectedVersion) {
+      return {
+        status: 'SKIPPED',
         noteId,
-        expectedVersion,
-      );
+        reason: 'STALE_VERSION',
+      };
+    }
+
+    // 3. Avoid indexing an already-indexed version.
+    if (note.indexedVersion === expectedVersion) {
+      return {
+        status: 'ALREADY_INDEXED',
+        noteId,
+        indexedVersion: expectedVersion,
+      };
+    }
+
+    // 4. Generate one unique token for this processing attempt.
+    const leaseToken = randomUUID();
+
+    // 5. Claim the note.
+    const processingStarted = await this.persistence.markProcessing(
+      userId,
+      noteId,
+      expectedVersion,
+      leaseToken,
+    );
 
     if (!processingStarted) {
-      throw new Error(
-        'Note changed before indexing could start. Please retry.',
-      );
+      return {
+        status: 'SKIPPED',
+        noteId,
+        reason: 'ALREADY_PROCESSING',
+      };
     }
 
+    // 6. Start the lease heartbeat.
+    let leaseLost = false;
+    let heartbeatError: unknown = null;
+    let renewalInProgress = false;
+
+    const heartbeat = setInterval(async () => {
+      if (
+        leaseLost ||
+        heartbeatError ||
+        renewalInProgress
+      ) {
+        return;
+      }
+
+      renewalInProgress = true;
+
+      try {
+        const renewed =
+          await this.persistence.renewProcessingLease(
+            userId,
+            noteId,
+            expectedVersion,
+            leaseToken,
+          );
+
+        if (!renewed) {
+          leaseLost = true;
+
+          console.warn('RAG ingestion lease lost', {
+            noteId,
+            userId,
+            expectedVersion,
+          });
+        }
+      } catch (error) {
+        heartbeatError = error;
+
+        console.error(
+          'Failed to renew RAG ingestion lease:',
+          error,
+        );
+      } finally {
+        renewalInProgress = false;
+      }
+    }, LEASE_RENEWAL_INTERVAL_MS);
+
+    // Avoid keeping Node.js alive solely for this timer.
+    heartbeat.unref();
+
     try {
-      // Step 1: Split note content.
+      // 7. Chunk the note.
       const chunkingResult = this.chunkingService.chunk(
         note.content,
       );
 
-      // Step 2: Generate embeddings.
       let persistableChunks: PersistableChunk[] = [];
       let totalTokens = 0;
       let model: string | null = null;
 
+      // 8. Generate embeddings.
       if (chunkingResult.chunks.length > 0) {
         const embeddingResult =
           await this.embeddingService.embedTexts(
@@ -81,8 +167,7 @@ export class RagIngestionService {
 
         persistableChunks = chunkingResult.chunks.map(
           (chunk, index) => {
-            const embedded =
-              embeddingResult.embeddings[index];
+            const embedded = embeddingResult.embeddings[index];
 
             if (!embedded || embedded.index !== index) {
               throw new Error(
@@ -103,26 +188,48 @@ export class RagIngestionService {
         model = embeddingResult.model;
       }
 
-      // Step 3: Atomically replace chunks and mark indexed.
+      // 9. Do not commit if ownership has been lost.
+      if (leaseLost) {
+        return {
+          status: 'SKIPPED',
+          noteId,
+          reason: 'OWNERSHIP_LOST',
+        };
+      }
+
+      // A renewal database error should trigger a BullMQ retry.
+      if (heartbeatError) {
+        throw heartbeatError;
+      }
+
+      // 10. Commit only if version and ownership still match.
       const committed = await this.persistence.commitIndexing({
         noteId,
         userId,
         expectedVersion,
+        leaseToken,
         chunks: persistableChunks,
       });
 
       if (!committed) {
-        throw new Error(
-          'The note changed during indexing. The generated chunks were not saved.',
-        );
+        return {
+          status: 'SKIPPED',
+          noteId,
+          reason: 'OWNERSHIP_LOST',
+        };
       }
 
-      return {
+      const result: RagIngestionResult = {
         noteId,
         indexedVersion: expectedVersion,
         totalChunks: persistableChunks.length,
         totalTokens,
         model,
+      };
+
+      return {
+        status: 'COMPLETED',
+        result,
       };
     } catch (error) {
       const message =
@@ -130,23 +237,27 @@ export class RagIngestionService {
           ? error.message
           : 'Unknown indexing error.';
 
-      // Never let a failed older job overwrite a newer note version.
+      // Only the current lease owner can mark the note failed.
       try {
         await this.persistence.markFailed(
           userId,
           noteId,
           expectedVersion,
+          leaseToken,
           message,
         );
       } catch (statusError) {
-        // Preserve the original ingestion error.
         console.error(
           'Failed to update note indexing status:',
           statusError,
         );
       }
 
+      // Propagate the error so BullMQ can retry.
       throw error;
+    } finally {
+      // 11. Always stop the heartbeat.
+      clearInterval(heartbeat);
     }
   }
 }

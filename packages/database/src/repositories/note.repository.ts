@@ -86,8 +86,9 @@ export interface NoteRepository {
 class PrismaNoteRepository implements NoteRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async create(input: CreateNoteInput): Promise<NoteRecord> {
-    const note = await this.prisma.note.create({
+ async create(input: CreateNoteInput): Promise<NoteRecord> {
+  return this.prisma.$transaction(async (tx) => {
+    const note = await tx.note.create({
       data: {
         userId: input.userId,
         title: input.title,
@@ -97,8 +98,23 @@ class PrismaNoteRepository implements NoteRepository {
       },
     });
 
+    await tx.outboxEvent.create({
+      data: {
+        eventType: 'NOTE_INDEX_REQUESTED',
+
+        dedupeKey: `note-index-${note.noteId}-v${note.version}`,
+
+        payload: {
+          noteId: note.noteId,
+          userId: note.userId,
+          expectedVersion: note.version,
+        },
+      },
+    });
+
     return toNoteRecord(note);
-  }
+  });
+}
 
   async findById(
     userId: number,
@@ -171,12 +187,11 @@ class PrismaNoteRepository implements NoteRepository {
   }
 
   async update(
-    userId: number,
-    noteId: number,
-    input: UpdateNoteInput,
-  ): Promise<NoteRecord | null> {
-    const contentChanged = input.content !== undefined;
-
+  userId: number,
+  noteId: number,
+  input: UpdateNoteInput,
+): Promise<NoteRecord | null> {
+  return this.prisma.$transaction(async (tx) => {
     const data: Prisma.NoteUpdateManyMutationInput = {
       ...(input.title !== undefined && {
         title: input.title,
@@ -202,13 +217,11 @@ class PrismaNoteRepository implements NoteRepository {
         increment: 1,
       },
 
-      ...(contentChanged && {
-        indexingStatus: 'PENDING',
-        indexingError: null,
-      }),
+      indexingStatus: 'PENDING',
+      indexingError: null,
     };
 
-    const result = await this.prisma.note.updateMany({
+    const result = await tx.note.updateMany({
       where: {
         noteId,
         userId,
@@ -225,7 +238,7 @@ class PrismaNoteRepository implements NoteRepository {
       return null;
     }
 
-    const updatedNote = await this.prisma.note.findFirst({
+    const updatedNote = await tx.note.findFirst({
       where: {
         noteId,
         userId,
@@ -233,8 +246,27 @@ class PrismaNoteRepository implements NoteRepository {
       },
     });
 
-    return updatedNote ? toNoteRecord(updatedNote) : null;
-  }
+    if (!updatedNote) {
+      throw new Error('Updated note could not be found');
+    }
+
+    await tx.outboxEvent.create({
+      data: {
+        eventType: 'NOTE_INDEX_REQUESTED',
+
+        dedupeKey: `note-index-${updatedNote.noteId}-v${updatedNote.version}`,
+
+        payload: {
+          noteId: updatedNote.noteId,
+          userId: updatedNote.userId,
+          expectedVersion: updatedNote.version,
+        },
+      },
+    });
+
+    return toNoteRecord(updatedNote);
+  });
+}
 
   async softDelete(
     userId: number,

@@ -4,6 +4,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "dev": "pnpm --filter @app/api dev",
+    "worker": "pnpm --filter @marketplace/worker dev",
     "build": "pnpm --filter @app/api build",
     "start": "pnpm --filter @app/api start",
     "typecheck": "pnpm -r typecheck"

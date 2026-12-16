@@ -10,6 +10,7 @@ export { createNoteChunkRepository } from './repositories/note-chunk.repository.
 export { createNoteRagIndexRepository } from './repositories/note-rag-index.repository.js';
 export { createNoteVectorSearchRepository } from './repositories/note-vector-search.repository.js';
 export { createNoteKeywordSearchRepository } from './repositories/note-keyword-search.repository.js';
+export { createOutboxRepository } from './repositories/outbox.repository.js';
 
 export type {
   CreatePendingUserInput,
@@ -86,3 +87,8 @@ export type {
   KeywordSearchOptions,
   KeywordSearchRepository,
 } from './repositories/note-keyword-search.repository.js';
+
+export type {
+  OutboxEventRecord,
+  OutboxRepository,
+} from './repositories/outbox.repository.js';

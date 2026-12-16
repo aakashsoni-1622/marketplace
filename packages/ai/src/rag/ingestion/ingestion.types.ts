@@ -4,6 +4,7 @@ export interface IndexableNote {
   title: string;
   content: string;
   version: number;
+  indexedVersion: number | null;
   status: 'ACTIVE' | 'ARCHIVED';
 }
 
@@ -18,6 +19,7 @@ export interface CommitIndexingInput {
   noteId: number;
   userId: number;
   expectedVersion: number;
+  leaseToken: string;
   chunks: PersistableChunk[];
 }
 
@@ -31,6 +33,14 @@ export interface RagIngestionPersistence {
     userId: number,
     noteId: number,
     expectedVersion: number,
+    leaseToken: string,
+  ): Promise<boolean>;
+
+  renewProcessingLease(
+    userId: number,
+    noteId: number,
+    expectedVersion: number,
+    leaseToken: string,
   ): Promise<boolean>;
 
   commitIndexing(
@@ -41,7 +51,8 @@ export interface RagIngestionPersistence {
     userId: number,
     noteId: number,
     expectedVersion: number,
-    errorMessage: string,
+    leaseToken: string,
+    error: string,
   ): Promise<void>;
 }
 
@@ -52,3 +63,23 @@ export interface RagIngestionResult {
   totalTokens: number;
   model: string | null;
 }
+
+export type RagIngestionOutcome =
+  | {
+      status: 'COMPLETED';
+      result: RagIngestionResult;
+    }
+  | {
+      status: 'ALREADY_INDEXED';
+      noteId: number;
+      indexedVersion: number;
+    }
+  | {
+      status: 'SKIPPED';
+      noteId: number;
+      reason:
+        | 'NOTE_NOT_FOUND'
+        | 'STALE_VERSION'
+        | 'ALREADY_PROCESSING'
+        | 'OWNERSHIP_LOST';
+    };

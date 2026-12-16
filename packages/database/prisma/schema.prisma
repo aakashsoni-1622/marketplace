@@ -125,6 +125,8 @@ model Note {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  indexingStartedAt DateTime? @map("indexing_started_at") @db.Timestamptz(6)
+  indexingLeaseToken String?   @map("indexing_lease_token") @db.Uuid
 
   user      User       @relation(fields: [userId], references: [user_id], onDelete: Cascade)
   tasks     Task[]
@@ -297,4 +299,28 @@ enum ReminderOccurrenceStatus {
   SENT
   FAILED
   SKIPPED
+}
+
+enum OutboxEventStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+}
+
+model OutboxEvent {
+  eventId     String            @id @default(uuid()) @map("event_id") @db.Uuid
+  eventType   String            @map("event_type") @db.VarChar(100)
+  dedupeKey   String            @unique @map("dedupe_key") @db.VarChar(255)
+  payload     Json
+  status      OutboxEventStatus @default(PENDING)
+  attempts    Int               @default(0)
+  lockedAt    DateTime?         @map("locked_at") @db.Timestamptz(6)
+  publishedAt DateTime?         @map("published_at") @db.Timestamptz(6)
+  lastError   String?           @map("last_error") @db.Text
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@index([status, lockedAt])
+  @@map("outbox_events")
 }
