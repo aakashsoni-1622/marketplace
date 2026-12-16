@@ -8,6 +8,8 @@ export { createTaskRepository } from './repositories/task.repository.js';
 export { createReminderRepository } from './repositories/reminder.repository.js';
 export { createNoteChunkRepository } from './repositories/note-chunk.repository.js';
 export { createNoteRagIndexRepository } from './repositories/note-rag-index.repository.js';
+export { createNoteVectorSearchRepository } from './repositories/note-vector-search.repository.js';
+export { createNoteKeywordSearchRepository } from './repositories/note-keyword-search.repository.js';
 
 export type {
   CreatePendingUserInput,
@@ -71,3 +73,16 @@ export type {
   CommitIndexingInput,
 } from '@marketplace/ai';
 
+export type {
+  RetrievedChunk,
+  VectorSearchOptions,
+  VectorSearchRepository,
+  RetrievalOptions,
+  RetrievalResult,
+} from '@marketplace/ai';
+
+export type {
+  RetrievedKeywordChunk,
+  KeywordSearchOptions,
+  KeywordSearchRepository,
+} from './repositories/note-keyword-search.repository.js';

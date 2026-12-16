@@ -51,3 +51,23 @@ export type {
   RagIngestionPersistence,
   RagIngestionResult,
 } from './rag/ingestion/ingestion.types.js';
+
+export { RetrievalService } from './rag/retrieval/retrieval.service.js';
+
+export type {
+  RetrievedChunk,
+  VectorSearchOptions,
+  VectorSearchRepository,
+  RetrievalOptions,
+  RetrievalResult,
+} from './rag/retrieval/retrieval.types.js';
+
+export { HybridRetrievalService } from './rag/retrieval/hybrid-retrieval.service.js';
+
+export { RagAnswerService } from './rag/answer/rag-answer.service.js';
+
+export type {
+  RagAnswerOptions,
+  RagAnswerResult,
+  RagCitation,
+} from './rag/answer/rag-answer.service.js';

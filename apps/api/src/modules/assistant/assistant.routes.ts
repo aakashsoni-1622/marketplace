@@ -1,11 +1,12 @@
 
 import { Router } from 'express';
 
-import { previewCaptureHandler } from './assistant.controller.js';
-import { captureRequestSchema } from './assistant.schemas.js';
+import { askAssistantHandler, previewCaptureHandler } from './assistant.controller.js';
+import { askAssistantRequestSchema, captureRequestSchema } from './assistant.schemas.js';
 
 import { requireSession } from '../../middleware/require-session.js';
 import { validate } from '../../middleware/validate.js';
+import { requireCsrf } from '../../middleware/csrf.js';
 
 export const assistantRouter = Router();
 
@@ -13,8 +14,20 @@ assistantRouter.use(requireSession);
 
 assistantRouter.post(
   '/capture',
+  requireSession,
+  requireCsrf,
   validate({
     body: captureRequestSchema,
   }),
   previewCaptureHandler,
+);
+
+assistantRouter.post(
+  '/ask',
+  requireSession,
+  requireCsrf,
+  validate({
+    body: askAssistantRequestSchema,
+  }),
+  askAssistantHandler,
 );

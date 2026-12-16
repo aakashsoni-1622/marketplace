@@ -10,6 +10,8 @@ allowBuilds:
 permissions:
   '@prisma/engines':
     build: false
+  msgpackr-extract:
+    build: false
   prisma:
     build: false
     skills: false

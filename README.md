@@ -23,3 +23,7 @@ graceful shutdown. No database, auth or business modules yet.
 ## Docker Commands
 check images : docker ps
 connect to db : docker exec -it marketplace-postgres psql -U postgres -d marketplace
+
+## Run this from the repo root every time you add a public export to packages/ai/src/index.ts:
+pnpm.cmd --filter @marketplace/ai build
+pnpm.cmd --filter @marketplace/database typecheck
