@@ -1,40 +1,35 @@
-import { AIProvider } from '../../providers/ai-provider.interface.js';
 import type { HybridRetrievalService } from '../retrieval/hybrid-retrieval.service.js';
+import type { AIProvider } from '../../providers/ai-provider.interface.js';
 
-import { ragAnswerSchema } from './answer.schemas.js';
-import { buildRagAnswerPrompt } from './prompts/rag-answer.prompt.js';
+import { AnswerGenerationService } from './answer-generation.service.js';
+import { CitationValidationService } from './citation-validation.service.js';
 
-export interface RagAnswerOptions {
-  userId: number;
-  question: string;
-  limit?: number;
-}
+import type {
+  RagAnswerOptions,
+  RagAnswerResult,
+  RagSource,
+} from './answer.types.js';
 
-export interface RagCitation {
-  sourceNumber: number;
-  noteId: number;
-  chunkId: number;
-  chunkIndex: number;
-  title: string;
-  excerpt: string;
-}
-
-export interface RagAnswerResult {
-  question: string;
-  answer: string;
-  citations: RagCitation[];
-  insufficientContext: boolean;
-  metadata: {
-    model: string;
-    retrievedChunks: number;
-  };
-}
+export type {
+  RagAnswerOptions,
+  RagAnswerResult,
+  RagCitation,
+} from './answer.types.js';
 
 export class RagAnswerService {
+  private readonly answerGenerationService: AnswerGenerationService;
+  private readonly citationValidationService: CitationValidationService;
+
   constructor(
-    private readonly aiProvider: AIProvider,
+    aiProvider: AIProvider,
     private readonly retrievalService: HybridRetrievalService,
-  ) {}
+  ) {
+    this.answerGenerationService = new AnswerGenerationService(
+      aiProvider,
+    );
+
+    this.citationValidationService = new CitationValidationService();
+  }
 
   async answer(
     options: RagAnswerOptions,
@@ -59,74 +54,37 @@ export class RagAnswerService {
       limit: options.limit ?? 5,
     });
 
-    // Do not ask the model to answer without any retrieved evidence.
-    if (retrieval.results.length === 0) {
-      return {
-        question,
-        answer: "I couldn't find relevant information in your saved notes.",
-        citations: [],
-        insufficientContext: true,
-        metadata: {
-          model: retrieval.model,
-          retrievedChunks: 0,
-        },
-      };
-    }
-
-    const sources = retrieval.results.map((chunk, index) => ({
-      sourceNumber: index + 1,
-      chunk,
-    }));
-
-    const messages = buildRagAnswerPrompt({
-      question,
-      sources: sources.map(({ sourceNumber, chunk }) => ({
-        sourceNumber,
-        title: chunk.noteTitle,
-        content: chunk.content,
-      })),
-    });
-
-    const generated = await this.aiProvider.generateStructured({
-      messages,
-      schema: ragAnswerSchema,
-      schemaName: 'memo_mind_rag_answer',
-      temperature: 0.2,
-      maxCompletionTokens: 1200,
-    });
-
-    // Only allow citations that correspond to retrieved sources.
-    const validSourceNumbers = new Set(
-      sources.map((source) => source.sourceNumber),
+    const sources: RagSource[] = retrieval.results.map(
+      (chunk, index) => ({
+        sourceNumber: index + 1,
+        chunk,
+      }),
     );
 
-    const citedNumbers = [
-      ...new Set(generated.data.citedSourceNumbers),
-    ].filter((number) => validSourceNumbers.has(number));
+    let generatedAnswer;
 
-    const citations: RagCitation[] = citedNumbers.map((number) => {
-      const source = sources[number - 1];
-      const chunk = source.chunk;
-
-      return {
-        sourceNumber: number,
-        noteId: chunk.noteId,
-        chunkId: chunk.chunkId,
-        chunkIndex: chunk.chunkIndex,
-        title: chunk.noteTitle,
-        excerpt: chunk.content,
+    if (sources.length === 0) {
+      generatedAnswer = {
+        answer: "I couldn't find relevant information in your saved notes.",
+        citedSourceNumbers: [],
+        insufficientContext: true,
+        model: retrieval.model,
       };
-    });
+    } else {
+      generatedAnswer = await this.answerGenerationService.generate({
+        question,
+        sources,
+      });
+    }
 
-    return {
+    return this.citationValidationService.validate({
       question,
-      answer: generated.data.answer,
-      citations,
-      insufficientContext: generated.data.insufficientContext,
-      metadata: {
-        model: generated.model,
-        retrievedChunks: retrieval.totalResults,
-      },
-    };
+      answer: generatedAnswer.answer,
+      citedSourceNumbers: generatedAnswer.citedSourceNumbers,
+      insufficientContext: generatedAnswer.insufficientContext,
+      model: generatedAnswer.model,
+      retrievedChunks: retrieval.totalResults,
+      sources,
+    });
   }
 }

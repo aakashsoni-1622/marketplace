@@ -71,3 +71,20 @@ export type {
   RagAnswerResult,
   RagCitation,
 } from './rag/answer/rag-answer.service.js';
+
+export { createAssistantGraph } from './rag/graph/assistant.graph.js';
+
+export {
+  AssistantState,
+} from './rag/graph/assistant.state.js';
+
+export type {
+  AssistantStateType,
+} from './rag/graph/assistant.state.js';
+
+export * from './rag/answer/answer.types.js';
+export * from './rag/answer/answer-generation.service.js';
+export * from './rag/answer/citation-validation.service.js';
+export * from './rag/answer/rag-answer.service.js';
+export * from './assistant/intent/index.js';
+export * from './assistant/graph/index.js';

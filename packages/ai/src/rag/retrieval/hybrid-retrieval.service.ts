@@ -61,22 +61,23 @@ export class HybridRetrievalService {
     // Fetch more candidates than the final result count.
     const candidateLimit = Math.min(limit * 4, 50);
 
-    // Run semantic and keyword retrieval concurrently.
-    const [embeddedQuery, keywordResults] = await Promise.all([
-      this.embeddingService.embedText(normalizedQuery),
-      this.keywordRepository.searchByKeyword({
-        userId,
-        query: normalizedQuery,
-        limit: candidateLimit,
-      }),
-    ]);
+    const embeddedQuery = await this.embeddingService.embedText(
+  normalizedQuery,
+);
 
-    const semanticResults =
-      await this.vectorRepository.searchSimilar({
-        userId,
-        embedding: embeddedQuery.embedding,
-        limit: candidateLimit,
-      });
+const [semanticResults, keywordResults] = await Promise.all([
+  this.vectorRepository.searchSimilar({
+    userId,
+    embedding: embeddedQuery.embedding,
+    limit: candidateLimit,
+  }),
+
+  this.keywordRepository.searchByKeyword({
+    userId,
+    query: normalizedQuery,
+    limit: candidateLimit,
+  }),
+]);
 
     const merged = new Map<number, HybridRetrievedChunk>();
 

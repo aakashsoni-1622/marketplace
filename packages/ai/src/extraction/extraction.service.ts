@@ -32,6 +32,14 @@ export class CaptureExtractionService {
   async extract(
     input: ExtractCaptureInput,
   ): Promise<ExtractCaptureResult> {
+    if (typeof input.text !== 'string') {
+      throw new Error('Capture text must be a string');
+    }
+
+    if (typeof input.timezone !== 'string') {
+      throw new Error('Capture timezone must be a string');
+    }
+
     const text = input.text.trim();
 
     if (!text) {

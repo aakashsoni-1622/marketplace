@@ -21,6 +21,7 @@
     "test:embedding": "tsx src/rag/embeddings/test-embedding.ts"
   },
   "dependencies": {
+    "@langchain/langgraph": "^1.8.1",
     "@marketplace/database": "workspace:*",
     "openai": "^7.74.0",
     "zod": "catalog:"

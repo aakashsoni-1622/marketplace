@@ -1,8 +1,8 @@
 
 import { Router } from 'express';
 
-import { askAssistantHandler, previewCaptureHandler } from './assistant.controller.js';
-import { askAssistantRequestSchema, captureRequestSchema } from './assistant.schemas.js';
+import { askAssistantHandler, previewCaptureHandler, processAssistantMessageHandler } from './assistant.controller.js';
+import { askAssistantRequestSchema, assistantMessageSchema, captureRequestSchema } from './assistant.schemas.js';
 
 import { requireSession } from '../../middleware/require-session.js';
 import { validate } from '../../middleware/validate.js';
@@ -30,4 +30,14 @@ assistantRouter.post(
     body: askAssistantRequestSchema,
   }),
   askAssistantHandler,
+);
+
+assistantRouter.post(
+  '/message',
+  requireSession,
+  requireCsrf,
+  validate({
+    body: assistantMessageSchema,
+  }),
+  processAssistantMessageHandler,
 );
