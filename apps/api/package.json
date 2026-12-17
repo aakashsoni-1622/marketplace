@@ -11,8 +11,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@marketplace/database": "workspace:*",
+    "@langchain/langgraph-checkpoint-postgres": "^1.2.0",
     "@marketplace/ai": "workspace:*",
+    "@marketplace/database": "workspace:*",
     "@marketplace/queue": "workspace:*",
     "@prometheus-io/client": "^0.16.1",
     "argon2": "^0.45.2",

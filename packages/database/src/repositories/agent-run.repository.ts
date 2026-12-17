@@ -1,0 +1,151 @@
+
+import type { PrismaClient } from '../generated/prisma/client.js';
+import {
+  AgentRunStatus,
+} from '../generated/prisma/enums.js';
+
+export interface CreateAgentRunInput {
+  userId: number;
+  conversationId: number;
+  threadId: string;
+}
+
+export interface AgentRunRecord {
+  agentRunId: number;
+  userId: number;
+  conversationId: number;
+  threadId: string;
+  status: AgentRunStatus;
+  startedAt: Date | null;
+  completedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface AgentRunRepository {
+  create(input: CreateAgentRunInput): Promise<AgentRunRecord>;
+
+  findById(
+    agentRunId: number,
+    userId: number,
+  ): Promise<AgentRunRecord | null>;
+
+  markRunning(
+    agentRunId: number,
+    userId: number,
+  ): Promise<AgentRunRecord | null>;
+
+  markCompleted(
+    agentRunId: number,
+    userId: number,
+  ): Promise<AgentRunRecord | null>;
+
+  markFailed(
+    agentRunId: number,
+    userId: number,
+  ): Promise<AgentRunRecord | null>;
+}
+
+class PrismaAgentRunRepository implements AgentRunRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async create(
+    input: CreateAgentRunInput,
+  ): Promise<AgentRunRecord> {
+    return this.prisma.agentRun.create({
+      data: {
+        userId: input.userId,
+        conversationId: input.conversationId,
+        threadId: input.threadId,
+        status: AgentRunStatus.PENDING,
+      },
+    });
+  }
+
+  async findById(
+    agentRunId: number,
+    userId: number,
+  ): Promise<AgentRunRecord | null> {
+    return this.prisma.agentRun.findFirst({
+      where: {
+        agentRunId,
+        userId,
+      },
+    });
+  }
+
+  async markRunning(
+    agentRunId: number,
+    userId: number,
+  ): Promise<AgentRunRecord | null> {
+    const updated = await this.prisma.agentRun.updateMany({
+      where: {
+        agentRunId,
+        userId,
+        status: AgentRunStatus.PENDING,
+      },
+      data: {
+        status: AgentRunStatus.RUNNING,
+        startedAt: new Date(),
+      },
+    });
+
+    if (updated.count === 0) {
+      return null;
+    }
+
+    return this.findById(agentRunId, userId);
+  }
+
+  async markCompleted(
+    agentRunId: number,
+    userId: number,
+  ): Promise<AgentRunRecord | null> {
+    const updated = await this.prisma.agentRun.updateMany({
+      where: {
+        agentRunId,
+        userId,
+        status: AgentRunStatus.RUNNING,
+      },
+      data: {
+        status: AgentRunStatus.COMPLETED,
+        completedAt: new Date(),
+      },
+    });
+
+    if (updated.count === 0) {
+      return null;
+    }
+
+    return this.findById(agentRunId, userId);
+  }
+
+  async markFailed(
+    agentRunId: number,
+    userId: number,
+  ): Promise<AgentRunRecord | null> {
+    const updated = await this.prisma.agentRun.updateMany({
+      where: {
+        agentRunId,
+        userId,
+        status: AgentRunStatus.RUNNING,
+      },
+      data: {
+        status: AgentRunStatus.FAILED,
+        completedAt: new Date(),
+      },
+    });
+
+    if (updated.count === 0) {
+      return null;
+    }
+
+    return this.findById(agentRunId, userId);
+  }
+}
+
+export function createAgentRunRepository(
+  prisma: PrismaClient,
+): AgentRunRepository {
+  return new PrismaAgentRunRepository(prisma);
+}

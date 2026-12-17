@@ -16,6 +16,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@langchain/langgraph-checkpoint-postgres':
+        specifier: ^1.2.0
+        version: 1.2.0(@langchain/core@1.5.5(@opentelemetry/api@1.10.0)(openai@7.74.0(zod@3.25.76)))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.5(@opentelemetry/api@1.10.0)(openai@7.74.0(zod@3.25.76))))
       '@marketplace/ai':
         specifier: workspace:*
         version: link:../../packages/ai
@@ -385,6 +388,13 @@ packages:
   '@langchain/core@1.5.5':
     resolution: {integrity: sha512-W+trmdY7t+r/l45vCoQguW51RMNb5eexZvLxsjXZPX31pXS4A5JZKZAJs/FElL4HZPik6BNUEuH9jU1iUl1Ihg==}
     engines: {node: '>=20'}
+
+  '@langchain/langgraph-checkpoint-postgres@1.2.0':
+    resolution: {integrity: sha512-1VazcPbZMWYM6FXiL2VqFsA0y83k3rjnuAt5RReBjeBQXp/sYUSpFANMwSM+kauj+Bh0Oweb8XPua4w/BI4+Ow==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@langchain/core': ^1.1.44
+      '@langchain/langgraph-checkpoint': ^1.2.0
 
   '@langchain/langgraph-checkpoint@1.2.3':
     resolution: {integrity: sha512-7pjMUAA23SgENm4kyrPACmvjh+hVb/dT9nutYlCWEErhZTPbBZe0KWcuAA62ZU+Xqopu7r/wDNxGjRXCrpYFVA==}
@@ -1991,6 +2001,15 @@ snapshots:
       - '@opentelemetry/sdk-trace-base'
       - openai
       - ws
+
+  '@langchain/langgraph-checkpoint-postgres@1.2.0(@langchain/core@1.5.5(@opentelemetry/api@1.10.0)(openai@7.74.0(zod@3.25.76)))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.5(@opentelemetry/api@1.10.0)(openai@7.74.0(zod@3.25.76))))':
+    dependencies:
+      '@langchain/core': 1.5.5(@opentelemetry/api@1.10.0)(openai@7.74.0(zod@3.25.76))
+      '@langchain/langgraph-checkpoint': 1.2.3(@langchain/core@1.5.5(@opentelemetry/api@1.10.0)(openai@7.74.0(zod@3.25.76)))
+      pg: 8.23.1
+      postgres-array: 3.0.4
+    transitivePeerDependencies:
+      - pg-native
 
   '@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.5(@opentelemetry/api@1.10.0)(openai@7.74.0(zod@3.25.76)))':
     dependencies:

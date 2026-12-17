@@ -1,3 +1,4 @@
+import type { ChatMessage } from '../../../providers/ai-provider.interface.js';
 import type { IntentClassificationService } from '../../intent/intent-classification.service.js';
 
 export const createClassifyIntentNode = (
@@ -5,9 +6,11 @@ export const createClassifyIntentNode = (
 ) => {
   return async (state: {
     message: string;
+    history: ChatMessage[];
   }) => {
     const classified = await intentClassificationService.classify(
       state.message,
+      state.history,
     );
 
     return {

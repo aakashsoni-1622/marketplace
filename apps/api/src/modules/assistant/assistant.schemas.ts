@@ -51,24 +51,28 @@ export type AskAssistantRequest = z.infer<
   typeof askAssistantRequestSchema
 >;
 
-export const assistantMessageSchema = z.object({
-  message: z.string().trim().min(1).max(15000),
-  timezone: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
-    .refine((value) => {
-      try {
-        Intl.DateTimeFormat('en-US', { timeZone: value });
-        return true;
-      } catch {
-        return false;
-      }
-    }, 'Invalid IANA timezone')
-    .default('UTC'),
-  limit: z.number().int().min(1).max(20).optional(),
-}).strict();
+
+export const assistantMessageSchema = z
+  .object({
+    conversationId: z.number().int().positive().optional(),
+    message: z.string().trim().min(1).max(15000),
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .refine((value) => {
+        try {
+          Intl.DateTimeFormat('en-US', { timeZone: value });
+          return true;
+        } catch {
+          return false;
+        }
+      }, 'Invalid IANA timezone')
+      .default('UTC'),
+    limit: z.number().int().min(1).max(20).optional(),
+  })
+  .strict();
 
 export type AssistantMessageRequest = z.infer<
   typeof assistantMessageSchema

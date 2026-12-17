@@ -1,3 +1,4 @@
+import { ChatMessage } from '../../providers/ai-provider.interface.js';
 import type { HybridRetrievalService } from '../retrieval/hybrid-retrieval.service.js';
 
 export type RagRetrievalResult = Awaited<
@@ -10,6 +11,7 @@ export interface RagAnswerOptions {
   userId: number;
   question: string;
   limit?: number;
+  history?: ChatMessage[];
 }
 
 export interface RagCitation {

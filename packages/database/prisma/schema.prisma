@@ -41,6 +41,8 @@ model User {
   notes        Note[]
   tasks        Task[]
   reminders    Reminder[]
+  conversations Conversation[]
+  agentRuns AgentRun[]
 
   @@map("users")
 }
@@ -323,4 +325,108 @@ model OutboxEvent {
   @@index([status, createdAt])
   @@index([status, lockedAt])
   @@map("outbox_events")
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  TOOL
+}
+
+enum AgentRunStatus {
+  PENDING
+  RUNNING
+  WAITING_FOR_APPROVAL
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ToolExecutionStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  REJECTED
+}
+
+model Conversation {
+  conversationId Int @id @default(autoincrement()) @map("conversation_id")
+  userId         Int @map("user_id")
+
+  title String? @db.VarChar(255)
+  threadId String @unique @default(uuid()) @map("thread_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User      @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+  messages Message[]
+  agentRuns AgentRun[]
+
+  @@unique([conversationId, userId])
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("conversations")
+}
+
+model Message {
+  messageId      Int @id @default(autoincrement()) @map("message_id")
+  conversationId Int @map("conversation_id")
+
+  role     MessageRole
+  content  String      @db.Text
+  metadata Json?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conversation Conversation @relation(fields: [conversationId],references: [conversationId],onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model AgentRun {
+  agentRunId     Int @id @default(autoincrement()) @map("agent_run_id")
+  userId         Int @map("user_id")
+  conversationId Int @map("conversation_id")
+
+  threadId String @map("thread_id") @db.Uuid
+
+  status AgentRunStatus @default(PENDING)
+
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  conversation Conversation @relation(fields: [conversationId, userId],references: [conversationId, userId],onDelete: Cascade)
+  user   User @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+
+  toolExecutions ToolExecution[]
+
+  @@index([userId, status])
+  @@index([conversationId, createdAt])
+  @@map("agent_runs")
+}
+
+model ToolExecution {
+  toolExecutionId Int @id @default(autoincrement()) @map("tool_execution_id")
+  agentRunId      Int @map("agent_run_id")
+
+  toolName     String              @map("tool_name") @db.VarChar(100)
+  inputSummary String?             @map("input_summary") @db.Text
+  status       ToolExecutionStatus @default(PENDING)
+  resultRef    String?             @map("result_ref") @db.VarChar(255)
+  errorMessage String?             @map("error_message") @db.Text
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  agentRun AgentRun @relation(fields: [agentRunId], references: [agentRunId], onDelete: Cascade)
+
+  @@index([agentRunId, createdAt])
+  @@map("tool_executions")
 }

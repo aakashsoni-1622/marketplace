@@ -11,6 +11,9 @@ export { createNoteRagIndexRepository } from './repositories/note-rag-index.repo
 export { createNoteVectorSearchRepository } from './repositories/note-vector-search.repository.js';
 export { createNoteKeywordSearchRepository } from './repositories/note-keyword-search.repository.js';
 export { createOutboxRepository } from './repositories/outbox.repository.js';
+export { createConversationRepository } from './repositories/conversation.repository.js';
+export { createMessageRepository } from './repositories/message.repository.js';
+export { createAgentRunRepository } from './repositories/agent-run.repository.js';
 
 export type {
   CreatePendingUserInput,
@@ -92,3 +95,25 @@ export type {
   OutboxEventRecord,
   OutboxRepository,
 } from './repositories/outbox.repository.js';
+
+export type {
+  CreateConversationInput,
+  ConversationRecord,
+  ConversationRepository,
+} from './repositories/conversation.repository.js';
+
+export type {
+  CreateMessageInput,
+  MessageRecord,
+  MessageRepository,
+} from './repositories/message.repository.js';
+
+export { MessageRole } from './generated/prisma/client.js';
+
+export type {
+  CreateAgentRunInput,
+  AgentRunRecord,
+  AgentRunRepository,
+} from './repositories/agent-run.repository.js';
+
+export { AgentRunStatus } from './generated/prisma/enums.js';

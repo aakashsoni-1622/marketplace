@@ -2,7 +2,7 @@
 import type { RequestHandler } from 'express';
 import { askAssistant, processAssistantMessage } from './assistant.service.js';
 import { previewCapture } from './assistant.service.js';
-import type { CaptureRequest } from './assistant.schemas.js';
+import type { AssistantMessageRequest, CaptureRequest } from './assistant.schemas.js';
 
 export const previewCaptureHandler: RequestHandler = async (
   req,
@@ -52,7 +52,7 @@ export const processAssistantMessageHandler: RequestHandler = async (
   try {
     const result = await processAssistantMessage(
       req.auth!.userId,
-      req.body,
+      req.body as AssistantMessageRequest,
     );
 
     res.status(200).json({

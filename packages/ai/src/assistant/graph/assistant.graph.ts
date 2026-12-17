@@ -4,6 +4,8 @@ import {
   StateGraph,
 } from '@langchain/langgraph';
 
+import type { BaseCheckpointSaver } from '@langchain/langgraph';
+
 import type { IntentClassificationService } from '../intent/intent-classification.service.js';
 
 import { AssistantMessageState } from './assistant.state.js';
@@ -18,6 +20,7 @@ export const createIntentAssistantGraph = (dependencies: {
   intentClassificationService: IntentClassificationService;
   captureExtractionService: CaptureExtractionService;
   answerQuestion: (input: RagAnswerOptions) => Promise<unknown>;
+  checkpointer?: BaseCheckpointSaver;
 }) => {
   const classifyIntentNode = createClassifyIntentNode(
     dependencies.intentClassificationService,
@@ -55,5 +58,7 @@ export const createIntentAssistantGraph = (dependencies: {
     .addEdge('capture', END)
     .addEdge('clarification', END);
 
-  return graph.compile();
+  return graph.compile({
+  checkpointer: dependencies.checkpointer,
+});
 };

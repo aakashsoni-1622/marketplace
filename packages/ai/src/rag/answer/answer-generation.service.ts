@@ -1,4 +1,4 @@
-import type { AIProvider } from '../../providers/ai-provider.interface.js';
+import type { AIProvider, ChatMessage } from '../../providers/ai-provider.interface.js';
 
 import { ragAnswerSchema } from './answer.schemas.js';
 import { buildRagAnswerPrompt } from './prompts/rag-answer.prompt.js';
@@ -11,17 +11,19 @@ export class AnswerGenerationService {
   ) {}
 
   async generate(input: {
-    question: string;
-    sources: RagSource[];
-  }) {
+  question: string;
+  sources: RagSource[];
+  history?: ChatMessage[];
+}) {
     const messages = buildRagAnswerPrompt({
-      question: input.question,
-      sources: input.sources.map(({ sourceNumber, chunk }) => ({
-        sourceNumber,
-        title: chunk.noteTitle,
-        content: chunk.content,
-      })),
-    });
+  question: input.question,
+  history: input.history ?? [],
+  sources: input.sources.map(({ sourceNumber, chunk }) => ({
+    sourceNumber,
+    title: chunk.noteTitle,
+    content: chunk.content,
+  })),
+});
 
     const generated = await this.aiProvider.generateStructured({
       messages,

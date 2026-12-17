@@ -1,5 +1,6 @@
 import { Annotation } from '@langchain/langgraph';
 
+import type { ChatMessage } from '../../providers/ai-provider.interface.js';
 import type { AssistantIntent } from '../intent/intent.schemas.js';
 
 export type AssistantMessageResult =
@@ -42,6 +43,11 @@ export const AssistantMessageState = Annotation.Root({
   result: Annotation<AssistantMessageResult | null>({
     value: (_, update) => update,
     default: () => null,
+  }),
+
+  history: Annotation<ChatMessage[]>({
+    value: (current, update) => [...current, ...update],
+    default: () => [],
   }),
 });
 

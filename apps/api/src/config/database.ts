@@ -1,6 +1,9 @@
 import {
+  createAgentRunRepository,
   createAuthSessionRepository,
+  createConversationRepository,
   createDatabaseClient,
+  createMessageRepository,
   createNoteChunkRepository,
   createNoteKeywordSearchRepository,
   createNoteRepository,
@@ -25,3 +28,6 @@ export const noteVectorSearchRepository =
   createNoteVectorSearchRepository(prisma);
 export const noteKeywordSearchRepository =
   createNoteKeywordSearchRepository(prisma);
+export const conversationRepository = createConversationRepository(prisma);
+export const messageRepository = createMessageRepository(prisma);
+export const agentRunRepository = createAgentRunRepository(prisma);

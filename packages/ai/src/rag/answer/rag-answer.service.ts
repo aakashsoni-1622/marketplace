@@ -72,9 +72,10 @@ export class RagAnswerService {
       };
     } else {
       generatedAnswer = await this.answerGenerationService.generate({
-        question,
-        sources,
-      });
+  question,
+  sources,
+  history: options.history ?? [],
+});
     }
 
     return this.citationValidationService.validate({
