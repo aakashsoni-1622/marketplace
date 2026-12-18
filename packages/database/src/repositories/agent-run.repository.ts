@@ -23,6 +23,12 @@ export interface AgentRunRecord {
 }
 
 export interface AgentRunRepository {
+  createRunning(input: {
+    userId: number;
+    conversationId: number;
+    threadId: string;
+  }): Promise<AgentRunRecord>;
+
   create(input: CreateAgentRunInput): Promise<AgentRunRecord>;
 
   findById(
@@ -44,10 +50,28 @@ export interface AgentRunRepository {
     agentRunId: number,
     userId: number,
   ): Promise<AgentRunRecord | null>;
+
+  failStaleRunningRuns(
+  cutoff: Date,
+): Promise<number>;
 }
 
 class PrismaAgentRunRepository implements AgentRunRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async createRunning(input: {
+  userId: number;
+  conversationId: number;
+  threadId: string;
+}) {
+  return this.prisma.agentRun.create({
+    data: {
+      ...input,
+      status: AgentRunStatus.RUNNING,
+      startedAt: new Date(),
+    },
+  });
+}
 
   async create(
     input: CreateAgentRunInput,
@@ -142,6 +166,23 @@ class PrismaAgentRunRepository implements AgentRunRepository {
 
     return this.findById(agentRunId, userId);
   }
+
+  async failStaleRunningRuns(cutoff: Date): Promise<number> {
+  const result = await this.prisma.agentRun.updateMany({
+    where: {
+      status: AgentRunStatus.RUNNING,
+      startedAt: {
+        lt: cutoff,
+      },
+    },
+    data: {
+      status: AgentRunStatus.FAILED,
+      completedAt: new Date(),
+    },
+  });
+
+  return result.count;
+}
 }
 
 export function createAgentRunRepository(

@@ -6,20 +6,7 @@ export async function startAgentRun(input: {
   conversationId: number;
   threadId: string;
 }) {
-  const run = await agentRunRepository.create(input);
-
-  const runningRun = await agentRunRepository.markRunning(
-    run.agentRunId,
-    input.userId,
-  );
-
-  if (!runningRun) {
-    throw new Error(
-      `Could not start AgentRun ${run.agentRunId}`,
-    );
-  }
-
-  return runningRun;
+  return agentRunRepository.createRunning(input);
 }
 
 export async function completeAgentRun(
@@ -56,4 +43,14 @@ export async function failAgentRun(
   }
 
   return run;
+}
+
+const STALE_AGENT_RUN_TIMEOUT_MS = 30 * 60 * 1000;
+
+export async function recoverStaleAgentRuns(): Promise<number> {
+  const cutoff = new Date(
+    Date.now() - STALE_AGENT_RUN_TIMEOUT_MS,
+  );
+
+  return agentRunRepository.failStaleRunningRuns(cutoff);
 }

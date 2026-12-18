@@ -6,13 +6,14 @@ import { prisma } from './config/database.js';
 import { initializeCheckpointer } from './config/checkpointer.js';
 import { lifecycle } from './shared/lifecycle.js';
 import { logger } from './shared/logger.js';
+import { recoverStaleAgentRuns } from './modules/assistant/agent-run.service.js';
 
 async function startServer() {
-  // 1. Connect to Redis.
+  // 1. Verify Redis is available.
   const redisStatus = await redis.ping();
   logger.info(`Ping Redis: ${redisStatus}`);
 
-  // 2. Connect to PostgreSQL through Prisma.
+  // 2. Establish the PostgreSQL connection.
   await prisma.$connect();
   logger.info('Connected to the database');
 
@@ -20,7 +21,13 @@ async function startServer() {
   await initializeCheckpointer();
   logger.info('LangGraph checkpointer initialized');
 
-  // 4. Start accepting HTTP requests only after initialization.
+  const recoveredRuns = await recoverStaleAgentRuns();
+  logger.info(
+  { recoveredRuns },
+  'Stale AgentRuns recovered',
+  );
+
+  // 4. Start accepting requests only after initialization.
   const app = createApp();
 
   const server = app.listen(env.PORT, () => {
@@ -32,20 +39,25 @@ async function startServer() {
 
 const server = await startServer();
 
-async function shutdown(signal: string, exitCode = 0): Promise<void> {
+async function shutdown(
+  signal: string,
+  exitCode = 0,
+): Promise<void> {
   if (lifecycle.shuttingDown) return;
 
   lifecycle.shuttingDown = true;
   logger.info({ signal }, 'Shutting down');
 
-  setTimeout(() => {
+  const forceShutdown = setTimeout(() => {
     logger.error('Forced shutdown after timeout');
     process.exit(1);
-  }, env.SHUTDOWN_TIMEOUT_MS).unref();
+  }, env.SHUTDOWN_TIMEOUT_MS);
 
-  server.close(async (err) => {
-    if (err) {
-      logger.error({ err }, 'Error while closing server');
+  forceShutdown.unref();
+
+  server.close(async (error) => {
+    if (error) {
+      logger.error({ error }, 'Error while closing server');
       process.exit(1);
     }
 
@@ -82,7 +94,7 @@ process.on('unhandledRejection', (reason) => {
   void shutdown('unhandledRejection', 1);
 });
 
-process.on('uncaughtException', (err) => {
-  logger.fatal({ err }, 'Uncaught exception');
+process.on('uncaughtException', (error) => {
+  logger.fatal({ err: error }, 'Uncaught exception');
   void shutdown('uncaughtException', 1);
 });

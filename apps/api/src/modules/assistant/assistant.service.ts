@@ -208,14 +208,20 @@ export const processAssistantMessage = async (
   );
 
   
-  // Create and start an execution record.
+  let agentRunId: number | null = null;
+  
+
+  try {
+
+    // Create and start an execution record.
   const agentRun = await startAgentRun({
     userId,
     conversationId: conversation.conversationId,
     threadId: conversation.threadId,
   });
 
-  try {
+  agentRunId = agentRun.agentRunId;
+
     // Execute the assistant graph.
     const result = await intentAssistantGraph.invoke(
   {
@@ -262,12 +268,16 @@ export const processAssistantMessage = async (
       result: result.result,
     };
   } catch (error) {
-    // Attempt to mark the execution as failed.
+    if (agentRunId !== null) {
     try {
-      await failAgentRun(agentRun.agentRunId, userId);
-    } catch {
-      // Preserve the original execution error.
+      await failAgentRun(agentRunId, userId);
+    } catch (failureError) {
+      console.error(
+        `Failed to mark AgentRun ${agentRunId} as FAILED:`,
+        failureError,
+      );
     }
+  }
 
     throw error;
   }
