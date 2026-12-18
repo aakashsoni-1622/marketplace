@@ -416,6 +416,8 @@ model ToolExecution {
   toolExecutionId Int @id @default(autoincrement()) @map("tool_execution_id")
   agentRunId      Int @map("agent_run_id")
 
+  input Json?
+
   toolName     String              @map("tool_name") @db.VarChar(100)
   inputSummary String?             @map("input_summary") @db.Text
   status       ToolExecutionStatus @default(PENDING)

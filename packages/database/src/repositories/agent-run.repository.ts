@@ -54,6 +54,26 @@ export interface AgentRunRepository {
   failStaleRunningRuns(
   cutoff: Date,
 ): Promise<number>;
+
+markWaitingForApproval(
+  agentRunId: number,
+  userId: number,
+): Promise<boolean>;
+
+markCompletedFromApproval(
+  agentRunId: number,
+  userId: number,
+): Promise<AgentRunRecord | null>;
+
+markFailedFromApproval(
+  agentRunId: number,
+  userId: number,
+): Promise<AgentRunRecord | null>;
+
+markCancelledFromApproval(
+  agentRunId: number,
+  userId: number,
+): Promise<AgentRunRecord | null>;
 }
 
 class PrismaAgentRunRepository implements AgentRunRepository {
@@ -183,6 +203,94 @@ class PrismaAgentRunRepository implements AgentRunRepository {
 
   return result.count;
 }
+
+async markWaitingForApproval(
+  agentRunId: number,
+  userId: number,
+): Promise<boolean> {
+  const result = await this.prisma.agentRun.updateMany({
+    where: {
+      agentRunId,
+      userId,
+      status: AgentRunStatus.RUNNING,
+    },
+    data: {
+      status: AgentRunStatus.WAITING_FOR_APPROVAL,
+    },
+  });
+
+  return result.count > 0;
+}
+
+async markCompletedFromApproval(
+  agentRunId: number,
+  userId: number,
+): Promise<AgentRunRecord | null> {
+  const updated = await this.prisma.agentRun.updateMany({
+    where: {
+      agentRunId,
+      userId,
+      status: AgentRunStatus.WAITING_FOR_APPROVAL,
+    },
+    data: {
+      status: AgentRunStatus.COMPLETED,
+      completedAt: new Date(),
+    },
+  });
+
+  if (updated.count === 0) {
+    return null;
+  }
+
+  return this.findById(agentRunId, userId);
+}
+
+async markFailedFromApproval(
+  agentRunId: number,
+  userId: number,
+): Promise<AgentRunRecord | null> {
+  const updated = await this.prisma.agentRun.updateMany({
+    where: {
+      agentRunId,
+      userId,
+      status: AgentRunStatus.WAITING_FOR_APPROVAL,
+    },
+    data: {
+      status: AgentRunStatus.FAILED,
+      completedAt: new Date(),
+    },
+  });
+
+  if (updated.count === 0) {
+    return null;
+  }
+
+  return this.findById(agentRunId, userId);
+}
+
+async markCancelledFromApproval(
+  agentRunId: number,
+  userId: number,
+): Promise<AgentRunRecord | null> {
+  const updated = await this.prisma.agentRun.updateMany({
+    where: {
+      agentRunId,
+      userId,
+      status: AgentRunStatus.WAITING_FOR_APPROVAL,
+    },
+    data: {
+      status: AgentRunStatus.CANCELLED,
+      completedAt: new Date(),
+    },
+  });
+
+  if (updated.count === 0) {
+    return null;
+  }
+
+  return this.findById(agentRunId, userId);
+}
+
 }
 
 export function createAgentRunRepository(

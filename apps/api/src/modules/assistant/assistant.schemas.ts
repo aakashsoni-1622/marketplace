@@ -77,3 +77,17 @@ export const assistantMessageSchema = z
 export type AssistantMessageRequest = z.infer<
   typeof assistantMessageSchema
 >;
+
+export const toolExecutionIdParamsSchema = z
+  .object({
+    toolExecutionId: z
+      .string()
+      .regex(/^[1-9]\d*$/, 'Invalid tool execution ID')
+      .transform(Number)
+      .refine(Number.isSafeInteger, 'Invalid tool execution ID'),
+  })
+  .strict();
+
+export type ToolExecutionIdParams = z.infer<
+  typeof toolExecutionIdParamsSchema
+>;

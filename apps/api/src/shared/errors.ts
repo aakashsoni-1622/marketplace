@@ -20,4 +20,6 @@ export const Errors = {
     new AppError(403, 'FORBIDDEN', message),
   notFound: (message = 'Not found') => new AppError(404, 'NOT_FOUND', message),
   conflict: (message = 'Conflict') => new AppError(409, 'CONFLICT', message),
+  internal: (message = 'Internal server error', details?: unknown) =>
+    new AppError(500, 'INTERNAL_SERVER_ERROR', message, details),
 };

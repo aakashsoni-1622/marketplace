@@ -1,6 +1,6 @@
 
 import type { RequestHandler } from 'express';
-import { askAssistant, processAssistantMessage } from './assistant.service.js';
+import { approveToolExecution, askAssistant, processAssistantMessage, rejectToolExecution } from './assistant.service.js';
 import { previewCapture } from './assistant.service.js';
 import type { AssistantMessageRequest, CaptureRequest } from './assistant.schemas.js';
 import { Errors } from '../../shared/errors.js';
@@ -62,6 +62,54 @@ export const processAssistantMessageHandler: RequestHandler = async (
       req.auth!.userId,
       req.body as AssistantMessageRequest,
       idempotencyKey,
+    );
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const rejectToolExecutionHandler: RequestHandler = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const { toolExecutionId } = res.locals.params as {
+      toolExecutionId: number;
+    };
+
+    const result = await rejectToolExecution(
+      req.auth!.userId,
+      toolExecutionId,
+    );
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const approveToolExecutionHandler: RequestHandler = async (
+  req,
+  res,
+  next,
+) => {
+  try {
+    const { toolExecutionId } = res.locals.params as {
+      toolExecutionId: number;
+    };
+
+    const result = await approveToolExecution(
+      req.auth!.userId,
+      toolExecutionId,
     );
 
     res.status(200).json({

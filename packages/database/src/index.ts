@@ -15,7 +15,7 @@ export { createConversationRepository } from './repositories/conversation.reposi
 export { createMessageRepository } from './repositories/message.repository.js';
 export { createAssistantRequestRepository } from './repositories/assistant-request.repository.js';
 export { createAgentRunRepository } from './repositories/agent-run.repository.js';
-
+export { createToolExecutionRepository } from './repositories/tool-execution.repository.js';
 
 export type {
   CreatePendingUserInput,
@@ -123,3 +123,10 @@ export { AgentRunStatus } from './generated/prisma/enums.js';
 export type {
   AssistantRequestInput,
 } from './repositories/assistant-request.repository.js';
+
+export type {
+  CreateToolExecutionInput,
+  ToolExecutionRepository,
+} from './repositories/tool-execution.repository.js';
+
+export { ToolExecutionStatus } from './generated/prisma/enums.js';

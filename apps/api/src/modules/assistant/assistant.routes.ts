@@ -1,8 +1,8 @@
 
 import { Router } from 'express';
 
-import { askAssistantHandler, previewCaptureHandler, processAssistantMessageHandler } from './assistant.controller.js';
-import { askAssistantRequestSchema, assistantMessageSchema, captureRequestSchema } from './assistant.schemas.js';
+import { approveToolExecutionHandler, askAssistantHandler, previewCaptureHandler, processAssistantMessageHandler, rejectToolExecutionHandler } from './assistant.controller.js';
+import { askAssistantRequestSchema, assistantMessageSchema, captureRequestSchema, toolExecutionIdParamsSchema } from './assistant.schemas.js';
 
 import { requireSession } from '../../middleware/require-session.js';
 import { validate } from '../../middleware/validate.js';
@@ -40,4 +40,22 @@ assistantRouter.post(
     body: assistantMessageSchema,
   }),
   processAssistantMessageHandler,
+);
+
+assistantRouter.post(
+  '/tool-executions/:toolExecutionId/reject',
+  requireCsrf,
+  validate({
+    params: toolExecutionIdParamsSchema,
+  }),
+  rejectToolExecutionHandler,
+);
+
+assistantRouter.post(
+  '/tool-executions/:toolExecutionId/approve',
+  requireCsrf,
+  validate({
+    params: toolExecutionIdParamsSchema,
+  }),
+  approveToolExecutionHandler,
 );

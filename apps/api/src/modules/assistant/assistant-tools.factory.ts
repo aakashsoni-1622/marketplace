@@ -7,6 +7,10 @@ import {
   createSearchNotesTool
 } from '@marketplace/ai';
 
+import {
+  ReminderMode,
+} from '@marketplace/database';
+
 import { hybridRetrievalService } from './assistant-dependencies.js';
 
 import {
@@ -17,7 +21,6 @@ import {
   createNote,
 } from '../notes/note.service.js';
 import { createTask } from '../task/task.service.js';
-import { ReminderMode } from '../../../../../packages/database/src/generated/prisma/client.js';
 import { createReminder } from '../reminder/reminder.service.js';
 
 export const createAssistantTools = (userId: number) => {
