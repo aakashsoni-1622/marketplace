@@ -1,7 +1,14 @@
+
 import { Annotation } from '@langchain/langgraph';
 
 import type { ChatMessage } from '../../providers/ai-provider.interface.js';
 import type { AssistantIntent } from '../intent/intent.schemas.js';
+
+export interface ProposedToolAction {
+  toolCallId: string;
+  toolName: string;
+  input: Record<string, unknown>;
+}
 
 export type AssistantMessageResult =
   | {
@@ -17,6 +24,11 @@ export type AssistantMessageResult =
           usage: unknown;
         };
       };
+    }
+  | {
+      type: 'ACTION';
+      data: unknown;
+      pendingApproval: boolean;
     }
   | {
       type: 'CLARIFICATION';
@@ -48,6 +60,29 @@ export const AssistantMessageState = Annotation.Root({
   history: Annotation<ChatMessage[]>({
     value: (current, update) => [...current, ...update],
     default: () => [],
+  }),
+
+  // Messages exchanged during tool calling.
+  toolMessages: Annotation<ChatMessage[]>({
+    value: (current, update) => [...current, ...update],
+    default: () => [],
+  }),
+
+  // Results returned by successfully executed tools.
+  toolResults: Annotation<unknown[]>({
+    value: (current, update) => [...current, ...update],
+    default: () => [],
+  }),
+
+  // Write operations waiting for user approval.
+  proposedActions: Annotation<ProposedToolAction[]>({
+    value: (current, update) => [...current, ...update],
+    default: () => [],
+  }),
+
+  pendingApproval: Annotation<boolean>({
+    value: (_, update) => update,
+    default: () => false,
   }),
 });
 

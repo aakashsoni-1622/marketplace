@@ -1,9 +1,8 @@
+import { createHash } from 'node:crypto';
 
 import {
   aiProvider,
   CaptureExtractionService,
-  EmbeddingService,
-  HybridRetrievalService,
   AnswerGenerationService,
   CitationValidationService,
   IntentClassificationService,
@@ -11,21 +10,23 @@ import {
   createIntentAssistantGraph,
   RagAnswerService,
 } from '@marketplace/ai';
-import {
-  noteKeywordSearchRepository,
-  noteVectorSearchRepository,
-} from '../../config/database.js';
-import { checkpointer } from '../../config/checkpointer.js';
 
+import type { ChatMessage } from '@marketplace/ai';
 import type {
   AskAssistantRequest,
   CaptureRequest,
+  AssistantMessageRequest,
 } from './assistant.schemas.js';
 
+import { hybridRetrievalService } from './assistant-dependencies.js';
+
 import {
+  assistantRequestRepository,
   conversationRepository,
   messageRepository,
 } from '../../config/database.js';
+
+import { checkpointer } from '../../config/checkpointer.js';
 
 import {
   startAgentRun,
@@ -33,28 +34,19 @@ import {
   failAgentRun,
 } from './agent-run.service.js';
 
+import { createAssistantToolRuntime } from './assistant-tool-runtime.js';
+
 import { Errors } from '../../shared/errors.js';
 
 import { MessageRole } from '@marketplace/database';
 
-import type { ChatMessage } from '@marketplace/ai';
+// -----------------------------------------------------------------------------
+// Shared AI services
+// -----------------------------------------------------------------------------
 
-import type { AssistantMessageRequest } from './assistant.schemas.js';
+const captureExtractionService = new CaptureExtractionService(aiProvider);
 
-const captureExtractionService = new CaptureExtractionService(
-  aiProvider,
-);
-
-const embeddingService = new EmbeddingService(aiProvider);
-const hybridRetrievalService = new HybridRetrievalService(
-  embeddingService,
-  noteVectorSearchRepository,
-  noteKeywordSearchRepository,
-);
-
-const answerGenerationService = new AnswerGenerationService(
-  aiProvider,
-);
+const answerGenerationService = new AnswerGenerationService(aiProvider);
 
 const citationValidationService = new CitationValidationService();
 
@@ -73,17 +65,28 @@ const ragAnswerService = new RagAnswerService(
   hybridRetrievalService,
 );
 
-const intentAssistantGraph = createIntentAssistantGraph({
-  intentClassificationService,
-  captureExtractionService,
-  answerQuestion: (input) => ragAnswerService.answer(input),
-  checkpointer,
-});
+// -----------------------------------------------------------------------------
+// Create a user-scoped assistant graph
+// -----------------------------------------------------------------------------
 
+const createGraphForUser = (userId: number) => {
+  const { registry: toolRegistry } = createAssistantToolRuntime(userId);
 
-export const previewCapture = async (
-  input: CaptureRequest,
-) => {
+  return createIntentAssistantGraph({
+    intentClassificationService,
+    captureExtractionService,
+    answerQuestion: (input) => ragAnswerService.answer(input),
+    aiProvider,
+    toolRegistry,
+    checkpointer,
+  });
+};
+
+// -----------------------------------------------------------------------------
+// Capture preview
+// -----------------------------------------------------------------------------
+
+export const previewCapture = async (input: CaptureRequest) => {
   const result = await captureExtractionService.extract({
     text: input.text,
     timezone: input.timezone,
@@ -97,6 +100,10 @@ export const previewCapture = async (
     },
   };
 };
+
+// -----------------------------------------------------------------------------
+// Simple assistant graph
+// -----------------------------------------------------------------------------
 
 export const askAssistant = async (
   userId: number,
@@ -127,6 +134,10 @@ export const askAssistant = async (
 
   return result.result;
 };
+
+// -----------------------------------------------------------------------------
+// Conversation history
+// -----------------------------------------------------------------------------
 
 const loadConversationHistory = async (
   conversationId: number,
@@ -165,86 +176,177 @@ const loadConversationHistory = async (
     }));
 };
 
+// -----------------------------------------------------------------------------
+// Idempotency request hash
+// -----------------------------------------------------------------------------
+
+const createAssistantRequestHash = (
+  input: AssistantMessageRequest,
+): string => {
+  const normalizedInput = JSON.stringify({
+    conversationId: input.conversationId ?? null,
+    message: input.message.trim(),
+    timezone: input.timezone,
+    limit: input.limit ?? null,
+  });
+
+  return createHash('sha256')
+    .update(normalizedInput)
+    .digest('hex');
+};
+
+// -----------------------------------------------------------------------------
+// Process assistant message
+// -----------------------------------------------------------------------------
+
 export const processAssistantMessage = async (
   userId: number,
   input: AssistantMessageRequest,
+  idempotencyKey: string,
 ) => {
   if (!Number.isInteger(userId) || userId <= 0) {
     throw Errors.badRequest('Invalid user');
   }
 
-  // 1. Find or create the conversation.
-  let conversation;
-
-  if (input.conversationId !== undefined) {
-    conversation = await conversationRepository.findById(
-      input.conversationId,
-      userId,
-    );
-
-    if (!conversation) {
-      throw Errors.notFound('Conversation not found');
-    }
-  } else {
-    conversation = await conversationRepository.create({
-      userId,
-      title: input.message.slice(0, 80),
-    });
+  if (
+    !idempotencyKey ||
+    idempotencyKey.length > 255 ||
+    idempotencyKey.trim().length === 0
+  ) {
+    throw Errors.badRequest('Invalid Idempotency-Key');
   }
 
-  // 2. Save the current user message.
-  const userMessage = await messageRepository.create({
-    conversationId: conversation.conversationId,
-    userId,
-    role: MessageRole.USER,
-    content: input.message,
-  });
+  // 1. Generate a hash of the incoming request.
+  const requestHash = createAssistantRequestHash(input);
 
-  // 3. Load previous conversation messages.
-  const history = await loadConversationHistory(
-    conversation.conversationId,
-    userId,
-    userMessage.messageId,
-  );
+  // 2. Claim the idempotency key before doing any work.
+  try {
+    await assistantRequestRepository.claim({
+      userId,
+      idempotencyKey,
+      requestHash,
+    });
+  } catch (error) {
+    // A unique constraint violation means this key already exists.
+    const isUniqueConstraintError =
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2002';
 
-  
+    if (!isUniqueConstraintError) {
+      throw error;
+    }
+
+    const existingRequest =
+      await assistantRequestRepository.findByKey(
+        userId,
+        idempotencyKey,
+      );
+
+    if (!existingRequest) {
+      throw error;
+    }
+
+    // The same key cannot be reused for a different request.
+    if (existingRequest.requestHash !== requestHash) {
+      throw Errors.conflict(
+        'Idempotency key was already used with a different request',
+      );
+    }
+
+    // Return the original response for completed requests.
+    if (existingRequest.status === 'COMPLETED') {
+      if (!existingRequest.response) {
+        throw new Error(
+          'Completed assistant request has no stored response',
+        );
+      }
+
+      return existingRequest.response;
+    }
+
+    // Do not execute an already-processing or failed request again.
+    throw Errors.conflict(
+      existingRequest.status === 'PROCESSING'
+        ? 'This assistant request is already being processed'
+        : 'This assistant request previously failed. Please submit a new request with a new idempotency key.',
+    );
+  }
+
+  // From this point, this request owns the idempotency key.
   let agentRunId: number | null = null;
-  
 
   try {
+    // 3. Find or create the conversation.
+    let conversation;
 
-    // Create and start an execution record.
-  const agentRun = await startAgentRun({
-    userId,
-    conversationId: conversation.conversationId,
-    threadId: conversation.threadId,
-  });
+    if (input.conversationId !== undefined) {
+      conversation = await conversationRepository.findById(
+        input.conversationId,
+        userId,
+      );
 
-  agentRunId = agentRun.agentRunId;
+      if (!conversation) {
+        throw Errors.notFound('Conversation not found');
+      }
+    } else {
+      conversation = await conversationRepository.create({
+        userId,
+        title: input.message.slice(0, 80),
+      });
+    }
 
-    // Execute the assistant graph.
+    // 4. Save the user message.
+    const userMessage = await messageRepository.create({
+      conversationId: conversation.conversationId,
+      userId,
+      role: MessageRole.USER,
+      content: input.message,
+    });
+
+    // 5. Load previous conversation history.
+    const history = await loadConversationHistory(
+      conversation.conversationId,
+      userId,
+      userMessage.messageId,
+    );
+
+    // 6. Create and start the AgentRun.
+    const agentRun = await startAgentRun({
+      userId,
+      conversationId: conversation.conversationId,
+      threadId: conversation.threadId,
+    });
+
+    agentRunId = agentRun.agentRunId;
+
+    // 7. Create the graph with this user's tools.
+    const intentAssistantGraph = createGraphForUser(userId);
+
+    // 8. Execute the assistant graph.
     const result = await intentAssistantGraph.invoke(
-  {
-    userId,
-    message: input.message,
-    timezone: input.timezone,
-    limit: input.limit,
-    history,
-    intentModel: '',
-    result: null,
-  },
-  {
-    configurable: {
-      thread_id: conversation.threadId,
-    },
-  },
-);
+      {
+        userId,
+        message: input.message,
+        timezone: input.timezone,
+        limit: input.limit,
+        history,
+        intentModel: '',
+        result: null,
+      },
+      {
+        configurable: {
+          thread_id: conversation.threadId,
+        },
+      },
+    );
 
     if (!result.result) {
       throw new Error('Assistant graph returned no result');
     }
 
-    // Persist the assistant response.
+    // 9. Persist the assistant response.
     const assistantMessage = await messageRepository.create({
       conversationId: conversation.conversationId,
       userId,
@@ -252,13 +354,14 @@ export const processAssistantMessage = async (
       content: JSON.stringify(result.result),
     });
 
-    // Mark execution completed after response persistence.
+    // 10. Mark AgentRun as completed.
     const completedRun = await completeAgentRun(
       agentRun.agentRunId,
       userId,
     );
 
-    return {
+    // 11. Build the complete API response.
+    const response = {
       conversationId: conversation.conversationId,
       threadId: conversation.threadId,
       agentRunId: completedRun.agentRunId,
@@ -267,19 +370,47 @@ export const processAssistantMessage = async (
       assistantMessage,
       result: result.result,
     };
+
+    // 12. Save the response for future duplicate requests.
+    const completion = await assistantRequestRepository.complete(
+      userId,
+      idempotencyKey,
+      response,
+    );
+
+    if (completion.count !== 1) {
+      throw new Error(
+        'Could not mark AssistantRequest as COMPLETED',
+      );
+    }
+
+    return response;
   } catch (error) {
+    // 13. Mark AgentRun as failed if it was created.
     if (agentRunId !== null) {
+      try {
+        await failAgentRun(agentRunId, userId);
+      } catch (failureError) {
+        console.error(
+          `Failed to mark AgentRun ${agentRunId} as FAILED:`,
+          failureError,
+        );
+      }
+    }
+
+    // 14. Mark the idempotency request as failed.
     try {
-      await failAgentRun(agentRunId, userId);
+      await assistantRequestRepository.fail(
+        userId,
+        idempotencyKey,
+      );
     } catch (failureError) {
       console.error(
-        `Failed to mark AgentRun ${agentRunId} as FAILED:`,
+        'Failed to mark AssistantRequest as FAILED:',
         failureError,
       );
     }
-  }
 
     throw error;
   }
-
 };

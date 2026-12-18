@@ -6,7 +6,14 @@ import type {
   ChatCompletionOptions,
   ChatCompletionResult,
   EmbeddingResult,
+  ChatCompletionWithToolsOptions,
+  ChatCompletionWithToolsResult,
+  ChatToolCall,
 } from '../ai-provider.interface.js';
+
+import type {
+  ChatCompletionMessageParam,
+} from 'openai/resources/chat/completions';
 
 import { zodResponseFormat } from 'openai/helpers/zod';
 
@@ -37,7 +44,60 @@ export class AzureOpenAIProvider implements AIProvider {
   ): Promise<ChatCompletionResult> {
     const response = await this.client.chat.completions.create({
       model: this.config.chatDeployment,
-      messages: options.messages,
+      
+messages: options.messages.map(
+  (message): ChatCompletionMessageParam => {
+    switch (message.role) {
+      case 'system':
+        return {
+          role: 'system',
+          content: message.content ?? '',
+        };
+
+      case 'user':
+        return {
+          role: 'user',
+          content: message.content ?? '',
+        };
+
+      case 'assistant':
+        return {
+          role: 'assistant',
+          content: message.content,
+          ...(message.toolCalls?.length
+            ? {
+                tool_calls: message.toolCalls.map((call) => ({
+                  id: call.id,
+                  type: 'function',
+                  function: {
+                    name: call.name,
+                    arguments: call.arguments,
+                  },
+                })),
+              }
+            : {}),
+        };
+
+      case 'tool':
+        if (!message.toolCallId) {
+          throw new Error(
+            'Tool messages must contain toolCallId',
+          );
+        }
+
+        return {
+          role: 'tool',
+          tool_call_id: message.toolCallId,
+          content: message.content ?? '',
+        };
+
+      default:
+        throw new Error(
+          `Unsupported message role: ${message.role}`,
+        );
+    }
+  },
+),
       temperature: options.temperature ?? 0.7,
       ...(options.maxCompletionTokens !== undefined && {
         max_completion_tokens: options.maxCompletionTokens,
@@ -63,6 +123,113 @@ export class AzureOpenAIProvider implements AIProvider {
         : null,
     };
   }
+
+
+  // -----------------------------------------------
+  // Chat completion with tool calling
+  // -----------------------------------------------
+
+  async chatCompletionWithTools(
+    options: ChatCompletionWithToolsOptions,
+  ): Promise<ChatCompletionWithToolsResult> {
+    const response = await this.client.chat.completions.create({
+      model: this.config.chatDeployment,
+
+      messages: options.messages.map((message) => {
+        if (message.role === 'tool') {
+          if (!message.toolCallId) {
+            throw new Error(
+              'Tool messages must contain toolCallId',
+            );
+          }
+
+          return {
+            role: 'tool' as const,
+            tool_call_id: message.toolCallId,
+            content: message.content ?? '',
+          };
+        }
+
+        if (message.role === 'assistant' && message.toolCalls) {
+          return {
+            role: 'assistant' as const,
+            content: message.content,
+            tool_calls: message.toolCalls.map((call) => ({
+              id: call.id,
+              type: 'function' as const,
+              function: {
+                name: call.name,
+                arguments: call.arguments,
+              },
+            })),
+          };
+        }
+
+        if (message.role === 'assistant') {
+          return {
+            role: 'assistant' as const,
+            content: message.content,
+          };
+        }
+
+        return {
+          role: message.role,
+          content: message.content ?? '',
+        };
+      }),
+
+      tools: options.tools.map((tool) => ({
+        type: 'function' as const,
+        function: {
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.parameters,
+          strict: false,
+        },
+      })),
+
+      tool_choice: options.toolChoice ?? 'auto',
+
+      temperature: options.temperature ?? 0.2,
+
+      ...(options.maxCompletionTokens !== undefined && {
+        max_completion_tokens: options.maxCompletionTokens,
+      }),
+    });
+
+    const choice = response.choices[0];
+
+    if (!choice) {
+      throw new Error(
+        'Azure OpenAI returned no tool completion choices',
+      );
+    }
+
+    const toolCalls: ChatToolCall[] =
+      choice.message.tool_calls
+        ?.filter((call) => call.type === 'function')
+        .map((call) => ({
+          id: call.id,
+          name: call.function.name,
+          arguments: call.function.arguments,
+        })) ?? [];
+
+    return {
+      content: choice.message.content ?? '',
+      toolCalls,
+      model: response.model,
+      finishReason: choice.finish_reason,
+
+      usage: response.usage
+        ? {
+            promptTokens: response.usage.prompt_tokens,
+            completionTokens: response.usage.completion_tokens,
+            totalTokens: response.usage.total_tokens,
+          }
+        : null,
+    };
+  }
+
 
   // -----------------------------------------------
   // Single embedding
@@ -118,7 +285,61 @@ export class AzureOpenAIProvider implements AIProvider {
     const response = await this.client.chat.completions.parse({
       model: this.config.chatDeployment,
 
-      messages: options.messages,
+      
+messages: options.messages.map(
+  (message): ChatCompletionMessageParam => {
+    switch (message.role) {
+      case 'system':
+        return {
+          role: 'system',
+          content: message.content ?? '',
+        };
+
+      case 'user':
+        return {
+          role: 'user',
+          content: message.content ?? '',
+        };
+
+      case 'assistant':
+        return {
+          role: 'assistant',
+          content: message.content,
+          ...(message.toolCalls?.length
+            ? {
+                tool_calls: message.toolCalls.map((call) => ({
+                  id: call.id,
+                  type: 'function',
+                  function: {
+                    name: call.name,
+                    arguments: call.arguments,
+                  },
+                })),
+              }
+            : {}),
+        };
+
+      case 'tool':
+        if (!message.toolCallId) {
+          throw new Error(
+            'Tool messages must contain toolCallId',
+          );
+        }
+
+        return {
+          role: 'tool',
+          tool_call_id: message.toolCallId,
+          content: message.content ?? '',
+        };
+
+      default:
+        throw new Error(
+          `Unsupported message role: ${message.role}`,
+        );
+    }
+  },
+),
+
 
       response_format: zodResponseFormat(
         options.schema,

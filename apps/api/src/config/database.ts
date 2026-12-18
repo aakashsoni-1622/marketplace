@@ -12,6 +12,7 @@ import {
   createReminderRepository,
   createTaskRepository,
   createUserRepository,
+  createAssistantRequestRepository
 } from '@marketplace/database';
 import { env } from './env.js';
 
@@ -31,3 +32,4 @@ export const noteKeywordSearchRepository =
 export const conversationRepository = createConversationRepository(prisma);
 export const messageRepository = createMessageRepository(prisma);
 export const agentRunRepository = createAgentRunRepository(prisma);
+export const assistantRequestRepository = createAssistantRequestRepository(prisma);

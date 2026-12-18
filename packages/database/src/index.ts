@@ -13,7 +13,9 @@ export { createNoteKeywordSearchRepository } from './repositories/note-keyword-s
 export { createOutboxRepository } from './repositories/outbox.repository.js';
 export { createConversationRepository } from './repositories/conversation.repository.js';
 export { createMessageRepository } from './repositories/message.repository.js';
+export { createAssistantRequestRepository } from './repositories/assistant-request.repository.js';
 export { createAgentRunRepository } from './repositories/agent-run.repository.js';
+
 
 export type {
   CreatePendingUserInput,
@@ -117,3 +119,7 @@ export type {
 } from './repositories/agent-run.repository.js';
 
 export { AgentRunStatus } from './generated/prisma/enums.js';
+
+export type {
+  AssistantRequestInput,
+} from './repositories/assistant-request.repository.js';

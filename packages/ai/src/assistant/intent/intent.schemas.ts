@@ -4,9 +4,12 @@ export const assistantIntentSchema = z.object({
   intent: z.enum([
     'QUESTION',
     'CAPTURE',
+    'ACTION',
     'CLARIFICATION',
   ]),
+
   reason: z.string().min(1),
+
   clarificationQuestion: z.string().nullable(),
 });
 

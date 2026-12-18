@@ -3,6 +3,7 @@ import type { RequestHandler } from 'express';
 import { askAssistant, processAssistantMessage } from './assistant.service.js';
 import { previewCapture } from './assistant.service.js';
 import type { AssistantMessageRequest, CaptureRequest } from './assistant.schemas.js';
+import { Errors } from '../../shared/errors.js';
 
 export const previewCaptureHandler: RequestHandler = async (
   req,
@@ -50,9 +51,17 @@ export const processAssistantMessageHandler: RequestHandler = async (
   next,
 ) => {
   try {
+   const idempotencyKey = req.get('Idempotency-Key');
+
+    if (!idempotencyKey) {
+      throw Errors.badRequest(
+        'Idempotency-Key header is required',
+      );
+    }
     const result = await processAssistantMessage(
       req.auth!.userId,
       req.body as AssistantMessageRequest,
+      idempotencyKey,
     );
 
     res.status(200).json({

@@ -9,8 +9,13 @@ export const aiProvider = new AzureOpenAIProvider(
 export type {
   AIProvider,
   ChatMessage,
+  ChatRole,
+  ChatToolCall,
+  ChatToolDefinition,
   ChatCompletionOptions,
   ChatCompletionResult,
+  ChatCompletionWithToolsOptions,
+  ChatCompletionWithToolsResult,
   EmbeddingResult,
 } from './providers/ai-provider.interface.js';
 
@@ -88,3 +93,68 @@ export * from './rag/answer/citation-validation.service.js';
 export * from './rag/answer/rag-answer.service.js';
 export * from './assistant/intent/index.js';
 export * from './assistant/graph/index.js';
+
+export {
+  createSearchNotesTool,
+  searchNotesInputSchema,
+} from './assistant/tools/search-notes.tool.js';
+
+export type {
+  SearchNotesInput,
+  SearchNotesToolDependencies,
+} from './assistant/tools/search-notes.tool.js';
+
+export {
+  createCreateNoteTool,
+  createNoteInputSchema,
+} from './assistant/tools/create-note.tool.js';
+
+export type {
+  CreateNoteInput,
+  CreateNoteToolDependencies,
+} from './assistant/tools/create-note.tool.js';
+
+export {
+  createSearchTasksTool,
+  searchTasksInputSchema,
+} from './assistant/tools/search-tasks.tool.js';
+
+export type {
+  SearchTasksInput,
+  SearchTasksToolDependencies,
+} from './assistant/tools/search-tasks.tool.js';
+
+export {
+  createCreateTaskTool,
+  createTaskInputSchema,
+} from './assistant/tools/create-task.tool.js';
+
+export type {
+  CreateTaskInput,
+  CreateTaskToolDependencies,
+} from './assistant/tools/create-task.tool.js';
+
+export {
+  createCreateReminderTool,
+  createReminderInputSchema,
+} from './assistant/tools/create-reminder.tool.js';
+
+export type {
+  CreateReminderInput,
+  CreateReminderToolDependencies,
+} from './assistant/tools/create-reminder.tool.js';
+
+export {
+  ToolRegistry,
+} from './assistant/tools/tool-registry.js';
+
+export type {
+  AgentTool,
+  ToolExecutionResult,
+} from './assistant/tools/tool-registry.js';
+
+export {
+  ToolCallingService,
+} from './assistant/tools/tool-calling.service.js';
+
+export * from './assistant/graph/nodes/action.node.js';
